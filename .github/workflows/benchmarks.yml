@@ -91,6 +91,7 @@ jobs:
           comment-always: true
           gh-pages-branch: gh-pages
           benchmark-data-dir-path: dev/bench
+          max-items-in-chart: 50 # Limits stored history to prevent >100MB files
 
   bench-go:
     name: Go (testing.B) with SIMD CGO
