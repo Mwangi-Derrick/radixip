@@ -5,7 +5,7 @@
 //
 // Results are written to: target/criterion/
 
-use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
+use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main, SamplingMode};
 use ipnetwork::IpNetwork;
 use radixip::{EngineVariant, Metadata, NodeVariant, RadixEngine, engine::EngineWrapper};
 use std::net::IpAddr;
@@ -141,7 +141,8 @@ fn compressed_variant(node_variant: NodeVariant) -> NodeVariant {
 
 fn bench_insert(c: &mut Criterion) {
     let mut group = c.benchmark_group("insert");
-
+    // Enable flat sampling for this group
+    group.sampling_mode(SamplingMode::Flat);
     for &n in &[500usize, 5_000] {
         let cidrs_ipv4 = generate_cidrs_ipv4(n);
         let cidrs_ipv6 = generate_cidrs_ipv6(n);
@@ -270,6 +271,7 @@ fn bench_insert(c: &mut Criterion) {
 
 fn bench_lookup(c: &mut Criterion) {
     let mut group = c.benchmark_group("lookup");
+    group.sampling_mode(SamplingMode::Flat);
 
     for &n in &[500usize, 5_000] {
         let cidrs_ipv4 = generate_cidrs_ipv4(n);
@@ -640,6 +642,8 @@ fn bench_concurrent_lookup_compressed(c: &mut Criterion) {
     use std::thread;
 
     let mut group = c.benchmark_group("concurrent_lookup/compressed");
+    // Enable flat sampling for this group
+    group.sampling_mode(SamplingMode::Flat);
     let n = 25_000usize;
     let ips_ipv4 = Arc::new(generate_ips_ipv4(n));
     let ips_ipv6 = Arc::new(generate_ips_ipv6(n));
@@ -703,6 +707,8 @@ fn bench_concurrent_lookup_art(c: &mut Criterion) {
     use std::thread;
 
     let mut group = c.benchmark_group("concurrent_lookup/art");
+    // Enable flat sampling for this group
+    group.sampling_mode(SamplingMode::Flat);
     let n = 25_000usize;
     let ips_ipv4 = Arc::new(generate_ips_ipv4(n));
     let ips_ipv6 = Arc::new(generate_ips_ipv6(n));
@@ -771,6 +777,8 @@ fn bench_concurrent_lookup_uncompressed(c: &mut Criterion) {
     use std::thread;
 
     let mut group = c.benchmark_group("concurrent_lookup/uncompressed");
+    // Enable flat sampling for this group
+    group.sampling_mode(SamplingMode::Flat);
     let n = 25_000usize;
     let ips_ipv4 = Arc::new(generate_ips_ipv4(n));
     let ips_ipv6 = Arc::new(generate_ips_ipv6(n));
