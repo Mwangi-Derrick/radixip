@@ -863,7 +863,7 @@ The Rust policy engine owns all shared state:
 
 Python and Node call the native binding with one IP string and receive a small decision object. The request path must not cross the FFI boundary with a YAML parse, a JSON decode, or a newly allocated policy object — create the `RadixPolicy` once at startup and reuse it for every request.
 
-C and C++ can use the packed-IP policy ABI directly from `lib/rust/ffi/radixip_policy.h`.
+C and C++ can use the packed-IP policy ABI from `lib/rust/ffi/radixip_policy.h`. The [C and C++ integration guide](../lib/cpp/README.md) includes linker instructions and a complete example.
 
 ---
 

@@ -3,7 +3,7 @@
 // Link against libradixip.so / radixip.dll / libradixip.dylib
 //
 // Build the shared library first:
-//   cargo build --release -p radixip-rs
+//   cargo build --release -p radixip_rs --features ffi
 
 #include <stddef.h>
 #include <stdbool.h>
