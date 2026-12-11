@@ -406,11 +406,20 @@ jobs:
         shell: bash
         run: |
           version="${EFFECTIVE_TAG#node-addon-v}"
-          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-msvc; do
-            mapfile -t binaries < <(find "node-artifacts/node-addon-$target" -type f -name '*.node')
-            test "${#binaries[@]}" -eq 1
-            install -D "${binaries[0]}" "lib/node/prebuilt/$target/radixip.node"
-          done
+          while read -r target binary_suffix; do
+            binary="node-artifacts/node-addon-$target/radixip.$binary_suffix.node"
+            if [[ ! -s "$binary" ]]; then
+              echo "Missing native addon for $target at $binary" >&2
+              exit 1
+            fi
+            install -D "$binary" "lib/node/prebuilt/$target/radixip.node"
+          done <<'TARGETS'
+          x86_64-unknown-linux-gnu linux-x64-gnu
+          aarch64-unknown-linux-gnu linux-arm64-gnu
+          x86_64-apple-darwin darwin-x64
+          aarch64-apple-darwin darwin-arm64
+          x86_64-pc-windows-msvc win32-x64-msvc
+          TARGETS
           tarball="$(npm pack ./lib/node --ignore-scripts --silent)"
           mkdir node-package
           tar -xzf "$tarball" -C node-package
