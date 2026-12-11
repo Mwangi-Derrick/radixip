@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+export GOMAXPROCS="${GOMAXPROCS:-2}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+cargo +stable test --locked -p radixip-grpc-interceptor --no-run
+# Avoid crossing the fixed-window boundary between the Go and Rust assertions.
+second=$(( $(date -u +%s) % 86400 ))
+if (( second > 86360 )); then sleep "$((86401 - second))"; fi
 image="${REDIS_TEST_IMAGE:-redis:7.2-alpine}"
 containers=()
 cleanup() {
@@ -45,7 +51,6 @@ sentinel_quorum() {
 }
 wait_for replica_online
 wait_for sentinel_quorum
-export GOMAXPROCS="${GOMAXPROCS:-2}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 export RADIXIP_TEST_REDIS_URL="redis://127.0.0.1:$primary"
 export RADIXIP_TEST_NAMESPACE=sentinel
 export RADIXIP_TEST_SENTINELS="127.0.0.1:$first,127.0.0.1:$second,127.0.0.1:$third"

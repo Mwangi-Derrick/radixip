@@ -562,7 +562,7 @@ mod tests {
             algorithm: RateLimitAlgorithm::FixedWindowCounter,
             capacity: 2,
             refill_rate: 10,
-            window_seconds: 3600,
+            window_seconds: 86400,
             ttl_seconds: 60,
             max_buckets: 20,
             bucket_mode: BucketKeyMode::Both {

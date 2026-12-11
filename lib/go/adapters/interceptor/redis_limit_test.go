@@ -28,7 +28,7 @@ func TestRedisQuotaParity(t *testing.T) {
 	defer limiter.Close()
 	rule := config.RateLimitConfig{
 		Algorithm: "fixed_window_counter", Capacity: 2, RefillRate: 10,
-		WindowSeconds: 3600, TTLSeconds: 60, MaxBuckets: 20,
+		WindowSeconds: 86400, TTLSeconds: 60, MaxBuckets: 20,
 		BucketMode: config.BucketKeyMode{Mode: "both", DepthV4: 24, DepthV6: 64},
 	}
 	allow := func(policy, address string, expected bool) {
