@@ -27,11 +27,6 @@ spec:
             - --leader-elect
             - --health-probe-bind-address=:8081
             - --metrics-bind-address=:8080
-            - --lua-dir=/etc/radixip/lua
-          volumeMounts:
-            - name: lua-scripts
-              mountPath: /etc/radixip/lua
-              readOnly: true
           livenessProbe:
             httpGet:
               path: /healthz
@@ -57,7 +52,3 @@ spec:
             capabilities:
               drop:
                 - ALL
-      volumes:
-        - name: lua-scripts
-          configMap:
-            name: radixip-lua-scripts

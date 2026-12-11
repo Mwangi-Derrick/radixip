@@ -1,22 +1,15 @@
 // Package controllers implements the controller-runtime reconcilers for the
 // radixip.io API group.
 //
-// The RateLimiterPolicyReconciler watches RateLimiterPolicy CRs and:
-//  1. Loads the Lua rate-limit script into Redis via SCRIPT LOAD → EVALSHA.
-//  2. Lists pods for the target workload and counts active rate-limiter sidecars.
-//  3. Manages CR status (Phase, ActiveSidecars, LastSyncTime) and emits Events.
-//  4. Requeues every 30 seconds for liveness drift correction.
+// RateLimiterPolicyReconciler inventories sidecars and tracks policy status.
 package controllers
 
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/go-logr/logr"
-	"github.com/redis/go-redis/v9"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -38,17 +31,7 @@ const (
 	// sidecarContainerName is the well-known name of the rate-limiter sidecar
 	// container injected into target pods. Used to count active sidecars.
 	sidecarContainerName = "radixip-rate-limiter"
-
-	// defaultLuaScriptFilename is the fallback Lua script loaded into Redis.
-	defaultLuaScriptFilename = "token_bucket.lua"
-
-	// defaultLuaDir is the fallback mount path for Lua scripts inside the operator pod.
-	// Override via env RADIXIP_LUA_DIR or reconciler LuaDir field.
-	defaultLuaDir = "/etc/radixip/lua"
 )
-
-// ScriptLoaderFunc is a pluggable function that loads Lua scripts into Redis.
-type ScriptLoaderFunc func(ctx context.Context, redisCfg radixipv1alpha1.RedisConfig, scriptBytes []byte) (string, error)
 
 // +kubebuilder:rbac:groups=radixip.io,resources=ratelimiterpolicies,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=radixip.io,resources=ratelimiterpolicies/status,verbs=get;update;patch
@@ -59,11 +42,9 @@ type ScriptLoaderFunc func(ctx context.Context, redisCfg radixipv1alpha1.RedisCo
 // RateLimiterPolicyReconciler reconciles RateLimiterPolicy objects.
 type RateLimiterPolicyReconciler struct {
 	client.Client
-	Scheme       *runtime.Scheme
-	Log          logr.Logger
-	Recorder     record.EventRecorder
-	LuaDir       string
-	ScriptLoader ScriptLoaderFunc
+	Scheme   *runtime.Scheme
+	Log      logr.Logger
+	Recorder record.EventRecorder
 }
 
 // Reconcile is the main reconciliation loop. It is called by controller-runtime
@@ -85,38 +66,6 @@ func (r *RateLimiterPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Re
 
 	// Keep a copy so we can detect status changes without a full diff.
 	original := policy.DeepCopy()
-
-	// ── 2. Load Lua EVALSHA script into Redis if missing ─────────────────────
-	// The ScriptSHA is populated once and persisted on the CR spec.
-	// Sidecars read it from the CR via the Downward API or a projected Secret.
-	if policy.Spec.Redis.ScriptSHA == "" {
-		sha, err := r.loadLuaScript(ctx, policy.Spec.Redis, policy.Spec.Algorithm)
-		if err != nil {
-			log.Error(err, "Failed to load Lua rate-limit script into Redis")
-			r.setStatus(policy,
-				radixipv1alpha1.PhaseDegraded,
-				fmt.Sprintf("Lua script load failed: %v", err),
-				policy.Status.ActiveSidecars,
-			)
-			if r.Recorder != nil {
-				r.Recorder.Eventf(policy, corev1.EventTypeWarning, "ScriptLoadFailed",
-					"Could not load Lua EVALSHA script: %v", err)
-			}
-		} else {
-			log.Info("Lua script loaded into Redis", "sha", sha, "algorithm", policy.Spec.Algorithm)
-			policy.Spec.Redis.ScriptSHA = sha
-
-			// Persist ScriptSHA on the spec so sidecars can discover it.
-			if updateErr := r.Update(ctx, policy); updateErr != nil {
-				log.Error(updateErr, "Failed to persist ScriptSHA on CR spec")
-				return ctrl.Result{}, updateErr
-			}
-			if r.Recorder != nil {
-				r.Recorder.Eventf(policy, corev1.EventTypeNormal, "ScriptLoaded",
-					"Lua EVALSHA script registered: SHA=%s (algorithm=%s)", sha, policy.Spec.Algorithm)
-			}
-		}
-	}
 
 	// ── 3. Resolve target namespace ───────────────────────────────────────────
 	targetNS := policy.Spec.TargetRef.Namespace
@@ -158,10 +107,6 @@ func (r *RateLimiterPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	var message string
 
 	switch {
-	case policy.Spec.Redis.ScriptSHA == "":
-		newPhase = radixipv1alpha1.PhasePending
-		message = "Waiting for Lua EVALSHA script to be loaded into Redis"
-
 	case len(podList.Items) == 0:
 		newPhase = radixipv1alpha1.PhasePending
 		message = fmt.Sprintf("No pods found for target %s/%s",
@@ -251,69 +196,6 @@ func ResolveNamespacedName(policy *radixipv1alpha1.RateLimiterPolicy) types.Name
 		ns = policy.Namespace
 	}
 	return types.NamespacedName{Namespace: ns, Name: policy.Spec.TargetRef.Name}
-}
-
-// resolveLuaFilename returns the filename for the given algorithm.
-func resolveLuaFilename(algo radixipv1alpha1.Algorithm) string {
-	switch algo {
-	case radixipv1alpha1.AlgorithmLeakyBucket:
-		return "leaky_bucket.lua"
-	case radixipv1alpha1.AlgorithmSlidingWindow:
-		return "sliding_window.lua"
-	case radixipv1alpha1.AlgorithmTokenBucket:
-		return "token_bucket.lua"
-	default:
-		return defaultLuaScriptFilename
-	}
-}
-
-// loadLuaScript reads the appropriate Lua script from disk and loads it into
-// Redis using SCRIPT LOAD, returning the EVALSHA SHA1.
-func (r *RateLimiterPolicyReconciler) loadLuaScript(
-	ctx context.Context,
-	redisCfg radixipv1alpha1.RedisConfig,
-	algo radixipv1alpha1.Algorithm,
-) (string, error) {
-	luaDir := r.LuaDir
-	if luaDir == "" {
-		luaDir = os.Getenv("RADIXIP_LUA_DIR")
-	}
-	if luaDir == "" {
-		luaDir = defaultLuaDir
-	}
-
-	scriptName := resolveLuaFilename(algo)
-	scriptPath := filepath.Join(luaDir, scriptName)
-
-	scriptBytes, err := os.ReadFile(scriptPath)
-	if err != nil {
-		return "", fmt.Errorf("reading Lua script %q: %w", scriptPath, err)
-	}
-
-	if r.ScriptLoader != nil {
-		return r.ScriptLoader(ctx, redisCfg, scriptBytes)
-	}
-
-	return DefaultRedisScriptLoader(ctx, redisCfg, scriptBytes)
-}
-
-// DefaultRedisScriptLoader connects to Redis and loads the Lua script via SCRIPT LOAD.
-func DefaultRedisScriptLoader(ctx context.Context, redisCfg radixipv1alpha1.RedisConfig, scriptBytes []byte) (string, error) {
-	opt, err := redis.ParseURL(redisCfg.URL)
-	if err != nil {
-		return "", fmt.Errorf("parsing Redis URL %q: %w", redisCfg.URL, err)
-	}
-	if redisCfg.PoolSize > 0 {
-		opt.PoolSize = redisCfg.PoolSize
-	}
-	rdb := redis.NewClient(opt)
-	defer rdb.Close()
-
-	sha, err := rdb.ScriptLoad(ctx, string(scriptBytes)).Result()
-	if err != nil {
-		return "", fmt.Errorf("SCRIPT LOAD: %w", err)
-	}
-	return sha, nil
 }
 
 // findPoliciesForPod maps a Pod event to relevant RateLimiterPolicy reconcile requests

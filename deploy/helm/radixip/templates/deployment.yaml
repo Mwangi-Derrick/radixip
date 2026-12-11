@@ -31,7 +31,6 @@ spec:
             - --leader-elect={{ .Values.operator.leaderElect }}
             - --health-probe-bind-address=:{{ .Values.operator.healthProbe.port }}
             - --metrics-bind-address=:{{ .Values.operator.metrics.port }}
-            - --lua-dir={{ .Values.operator.luaDir }}
           ports:
             - name: metrics
               containerPort: {{ .Values.operator.metrics.port }}
@@ -59,22 +58,10 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if .Values.luaScripts.enabled }}
-          volumeMounts:
-            - name: lua-scripts
-              mountPath: {{ .Values.operator.luaDir }}
-              readOnly: true
-          {{- end }}
           {{- with .Values.operator.extraEnv }}
           env:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-      {{- if .Values.luaScripts.enabled }}
-      volumes:
-        - name: lua-scripts
-          configMap:
-            name: {{ include "radixip.fullname" . }}-lua-scripts
-      {{- end }}
       {{- with .Values.operator.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

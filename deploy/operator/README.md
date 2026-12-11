@@ -1,6 +1,6 @@
 # RadixIP Kubernetes Operator
 
-The **RadixIP Operator** manages distributed rate limiting and policy enforcement across Kubernetes workloads. Built with [controller-runtime](https://github.com/kubernetes-sigs/controller-runtime), it reconciles `RateLimiterPolicy` Custom Resources, dynamically registers Lua rate-limiting scripts into distributed Redis clusters, and monitors sidecar container health across targeted deployments.
+The **RadixIP Operator** manages distributed rate limiting and policy enforcement across Kubernetes workloads. Built with [controller-runtime](https://github.com/kubernetes-sigs/controller-runtime), it reconciles `RateLimiterPolicy` Custom Resources, and monitors sidecar container health across targeted deployments.
 
 ---
 
@@ -30,11 +30,9 @@ The **RadixIP Operator** manages distributed rate limiting and policy enforcemen
 
 ### Reconciliation Workflow
 1. **Resource Detection**: Watches `RateLimiterPolicy` (`rlp`) resources in the `radixip.io/v1alpha1` group.
-2. **Lua Script Loading**: Reads the appropriate rate-limiting Lua script (`token_bucket.lua`, `leaky_bucket.lua`, or `sliding_window.lua`) from disk/ConfigMap and executes `SCRIPT LOAD` on the Redis cluster defined in `spec.redis.url`.
-3. **Persist EVALSHA**: Stores the returned SHA1 hash in `spec.redis.scriptSHA` for downstream sidecar consumption.
 4. **Target Pod Inventory**: Discovers pods associated with `spec.targetRef.name` via `app=<targetRef.name>` label matching.
 5. **Sidecar Health & Phase Transitions**:
-   - `Pending`: Waiting for Lua script load into Redis, or no target pods exist.
+   - `Pending`: No target pods exist.
    - `Degraded`: Target pods exist but none have the `radixip-rate-limiter` sidecar container.
    - `Active`: All target pods have active sidecar containers.
    - `Failed`: Critical failure during policy configuration.
@@ -82,7 +80,7 @@ go test -v ./...
 
 Run the operator locally pointing to your active kubeconfig:
 ```bash
-go run main.go --leader-elect=false --lua-dir=../../deploy/lua
+go run main.go --leader-elect=false
 ```
 
 ### Container Build
@@ -122,3 +120,5 @@ RadixIP provides two high-performance gRPC sidecars:
 
 Any application running in the same Pod (Node.js, Python, Java, etc.) communicates with the sidecar over `127.0.0.1:<port>` via standard gRPC protocols defined in `proto/radixip/v1/radixip.proto`. The operator watches target pods, verifies the `radixip-rate-limiter` container, and updates the `RateLimiterPolicy` phase to `Active`.
 
+
+The legacy `spec.redis.scriptSHA` field is accepted for upgrades and ignored. The operator does not load scripts into Redis.

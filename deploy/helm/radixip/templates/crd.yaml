@@ -108,7 +108,7 @@ spec:
                       type: string
                     scriptSHA:
                       type: string
-                      description: "EVALSHA SHA1 of the loaded Lua rate-limit script."
+                      description: "Deprecated compatibility field. Ignored by the operator."
                     poolSize:
                       type: integer
                 failureMode:

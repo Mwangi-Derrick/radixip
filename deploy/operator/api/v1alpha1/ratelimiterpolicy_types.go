@@ -93,8 +93,8 @@ type RedisConfig struct {
 	// +kubebuilder:validation:Required
 	URL string `json:"url"`
 
-	// ScriptSHA is the EVALSHA SHA1 hash of the Lua rate-limit script loaded
-	// into Redis via SCRIPT LOAD. Populated automatically by the operator.
+	// ScriptSHA is retained for compatibility with existing policy resources.
+	// Deprecated: the reconciler ignores this field.
 	// +optional
 	ScriptSHA string `json:"scriptSHA,omitempty"`
 

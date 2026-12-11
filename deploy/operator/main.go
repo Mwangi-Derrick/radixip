@@ -35,14 +35,12 @@ func main() {
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string
-	var luaDir string
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
-	flag.StringVar(&luaDir, "lua-dir", "", "Directory containing Lua scripts for Redis SCRIPT LOAD (overrides RADIXIP_LUA_DIR).")
 
 	opts := zap.Options{
 		Development: true,
@@ -58,8 +56,8 @@ func main() {
 			BindAddress: metricsAddr,
 		},
 		HealthProbeBindAddress: probeAddr,
-		LeaderElection:   enableLeaderElection,
-		LeaderElectionID: "radixip-operator-leader.radixip.io",
+		LeaderElection:         enableLeaderElection,
+		LeaderElectionID:       "radixip-operator-leader.radixip.io",
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
@@ -71,7 +69,6 @@ func main() {
 		Scheme:   mgr.GetScheme(),
 		Log:      ctrl.Log.WithName("controllers").WithName("RateLimiterPolicy"),
 		Recorder: mgr.GetEventRecorderFor("ratelimiterpolicy-controller"),
-		LuaDir:   luaDir,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "RateLimiterPolicy")
 		os.Exit(1)

@@ -139,7 +139,7 @@ Ingress frame ──► XDP program ──► XDP_DROP or XDP_PASS
 - **gRPC sidecar:** a process in the pod serving RadixIP RPCs and, when configured, running application-layer interceptors. The application can call it over localhost.
 - **Redis:** coordination and distribution. The eBPF program does not connect to Redis; userspace loader code consumes updates and changes kernel maps.
 - **eBPF/XDP program:** a small verified packet program that reads packet headers and consults kernel maps on ingress.
-- **Kubernetes operator:** reconciles `RateLimiterPolicy` resources, loads the rate-limit Lua script into Redis, inventories targeted pods, and updates policy status/events. The current controller checks for a container named `radixip-rate-limiter`; it does not itself attach XDP or inject the sidecar.
+- **Kubernetes operator:** reconciles `RateLimiterPolicy` resources, inventories targeted pods, and updates policy status/events. The current controller checks for a container named `radixip-rate-limiter`; it does not itself attach XDP or inject the sidecar.
 - **Helm/sample workload:** the chart can configure a sidecar image/flavor and its YAML, and the sample workload explicitly places the sidecar beside the application. The chart's injector settings are not proof that a mutating admission webhook is currently performing injection.
 
 ## Current Go and Rust XDP Paths

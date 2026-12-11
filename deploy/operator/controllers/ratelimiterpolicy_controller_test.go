@@ -2,9 +2,6 @@ package controllers
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -57,26 +54,6 @@ func TestResolveNamespacedName(t *testing.T) {
 	}
 }
 
-func TestResolveLuaFilename(t *testing.T) {
-	tests := []struct {
-		algo     radixipv1alpha1.Algorithm
-		expected string
-	}{
-		{radixipv1alpha1.AlgorithmTokenBucket, "token_bucket.lua"},
-		{radixipv1alpha1.AlgorithmLeakyBucket, "leaky_bucket.lua"},
-		{radixipv1alpha1.AlgorithmSlidingWindow, "sliding_window.lua"},
-		{radixipv1alpha1.Algorithm(""), "token_bucket.lua"},
-		{radixipv1alpha1.Algorithm("unknown"), "token_bucket.lua"},
-	}
-
-	for _, tc := range tests {
-		got := resolveLuaFilename(tc.algo)
-		if got != tc.expected {
-			t.Errorf("for algorithm %q: expected %q, got %q", tc.algo, tc.expected, got)
-		}
-	}
-}
-
 func TestHasSidecar(t *testing.T) {
 	podWithout := &corev1.Pod{
 		Spec: corev1.PodSpec{
@@ -106,11 +83,6 @@ func TestReconcile_FullLifecycle(t *testing.T) {
 	scheme := newTestScheme(t)
 
 	// Create temp dir with lua script
-	tmpDir := t.TempDir()
-	luaPath := filepath.Join(tmpDir, "token_bucket.lua")
-	if err := os.WriteFile(luaPath, []byte("-- mock token bucket lua script"), 0644); err != nil {
-		t.Fatalf("failed to write mock lua script: %v", err)
-	}
 
 	policy := &radixipv1alpha1.RateLimiterPolicy{
 		ObjectMeta: metav1.ObjectMeta{
@@ -167,16 +139,11 @@ func TestReconcile_FullLifecycle(t *testing.T) {
 		WithStatusSubresource(&radixipv1alpha1.RateLimiterPolicy{}).
 		Build()
 
-	mockLoadedSHA := "mock-sha-abcdef123456"
 	reconciler := &RateLimiterPolicyReconciler{
 		Client:   client,
 		Scheme:   scheme,
 		Log:      zap.New(zap.UseDevMode(true)),
 		Recorder: record.NewFakeRecorder(10),
-		LuaDir:   tmpDir,
-		ScriptLoader: func(ctx context.Context, redisCfg radixipv1alpha1.RedisConfig, scriptBytes []byte) (string, error) {
-			return mockLoadedSHA, nil
-		},
 	}
 
 	req := ctrl.Request{
@@ -195,82 +162,20 @@ func TestReconcile_FullLifecycle(t *testing.T) {
 		t.Errorf("expected RequeueAfter=%v, got %v", requeueAfter, res.RequeueAfter)
 	}
 
-	// Verify policy was updated with ScriptSHA and Phase=Active
+	// Verify policy becomes active without populating the compatibility field
 	updated := &radixipv1alpha1.RateLimiterPolicy{}
 	if err := client.Get(ctx, req.NamespacedName, updated); err != nil {
 		t.Fatalf("failed to fetch updated policy: %v", err)
 	}
 
-	if updated.Spec.Redis.ScriptSHA != mockLoadedSHA {
-		t.Errorf("expected ScriptSHA=%q, got %q", mockLoadedSHA, updated.Spec.Redis.ScriptSHA)
+	if updated.Spec.Redis.ScriptSHA != "" {
+		t.Errorf("reconciler wrote unexpected scriptSHA %q", updated.Spec.Redis.ScriptSHA)
 	}
 	if updated.Status.Phase != radixipv1alpha1.PhaseActive {
 		t.Errorf("expected Phase=%q, got %q", radixipv1alpha1.PhaseActive, updated.Status.Phase)
 	}
 	if updated.Status.ActiveSidecars != 2 {
 		t.Errorf("expected ActiveSidecars=2, got %d", updated.Status.ActiveSidecars)
-	}
-}
-
-func TestReconcile_ScriptLoadError(t *testing.T) {
-	scheme := newTestScheme(t)
-	tmpDir := t.TempDir()
-	luaPath := filepath.Join(tmpDir, "token_bucket.lua")
-	_ = os.WriteFile(luaPath, []byte("-- script"), 0644)
-
-	policy := &radixipv1alpha1.RateLimiterPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "failed-policy",
-		},
-		Spec: radixipv1alpha1.RateLimiterPolicySpec{
-			TargetRef: radixipv1alpha1.TargetRef{
-				Kind: "Deployment",
-				Name: "api-server",
-			},
-			Redis: radixipv1alpha1.RedisConfig{
-				URL: "redis://unreachable:6379",
-			},
-		},
-	}
-
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(policy).
-		WithStatusSubresource(&radixipv1alpha1.RateLimiterPolicy{}).
-		Build()
-
-	reconciler := &RateLimiterPolicyReconciler{
-		Client:   client,
-		Scheme:   scheme,
-		Log:      zap.New(zap.UseDevMode(true)),
-		Recorder: record.NewFakeRecorder(10),
-		LuaDir:   tmpDir,
-		ScriptLoader: func(ctx context.Context, redisCfg radixipv1alpha1.RedisConfig, scriptBytes []byte) (string, error) {
-			return "", fmt.Errorf("connection refused")
-		},
-	}
-
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Namespace: "default",
-			Name:      "failed-policy",
-		},
-	}
-
-	_, err := reconciler.Reconcile(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected reconcile error: %v", err)
-	}
-
-	updated := &radixipv1alpha1.RateLimiterPolicy{}
-	if err := client.Get(context.Background(), req.NamespacedName, updated); err != nil {
-		t.Fatalf("failed to fetch updated policy: %v", err)
-	}
-
-	if updated.Status.Phase != radixipv1alpha1.PhasePending {
-		// Because scriptSHA is empty, phase evaluates to Pending
-		t.Logf("Status phase is %s (expected pending or degraded when script load fails)", updated.Status.Phase)
 	}
 }
 

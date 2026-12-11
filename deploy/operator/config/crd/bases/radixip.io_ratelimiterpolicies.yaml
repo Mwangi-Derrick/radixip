@@ -123,7 +123,7 @@ spec:
                       minimum: 1
                       type: integer
                     scriptSHA:
-                      description: EVALSHA SHA1 of the loaded Lua rate-limit script.
+                      description: Deprecated compatibility field. Ignored by the operator.
                       type: string
                     url:
                       type: string
