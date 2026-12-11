@@ -83,7 +83,7 @@ class RadixEngine:
 
 
 class RadixPolicy:
-    """Composite policy handle: blocklist + token-bucket rate limiter.
+    """Policy handle for blocklists and the configured rate-limiting algorithm.
 
     Load once at application startup; reuse for every request.
 
