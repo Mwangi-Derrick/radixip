@@ -456,7 +456,7 @@ jobs:
             runner: ubuntu-latest
             platform: linux
           - target: x86_64-apple-darwin
-            runner: macos-latest
+            runner: macos-15-intel
             platform: macos
           - target: aarch64-apple-darwin
             runner: macos-latest
