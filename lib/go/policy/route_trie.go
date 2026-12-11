@@ -8,21 +8,27 @@ import (
 	"github.com/Mwangi-Derrick/radixip/lib/go/policy/ratelimit"
 )
 
+type routeBinding struct {
+	path    string
+	config  config.RateLimitConfig
+	limiter ratelimit.Limiter
+}
+
 type RouteTrieNode struct {
 	children       map[string]*RouteTrieNode
-	methodLimiters map[string]ratelimit.Limiter
+	methodLimiters map[string]*routeBinding
 }
 
 func NewRouteTrie() *RouteTrieNode {
 	return &RouteTrieNode{
 		children:       make(map[string]*RouteTrieNode),
-		methodLimiters: make(map[string]ratelimit.Limiter),
+		methodLimiters: make(map[string]*routeBinding),
 	}
 }
 
 func (t *RouteTrieNode) AddRoute(path string, method string, rateLimitConfig config.RateLimitConfig) {
 	// Validate and normalize inputs
-	if path == "" || method == "" {
+	if path == "" {
 		return // Skip invalid routes
 	}
 
@@ -35,7 +41,7 @@ func (t *RouteTrieNode) AddRoute(path string, method string, rateLimitConfig con
 	method = strings.ToUpper(method)
 
 	// Parse path segments
-	segments := strings.Split(path, "/")
+	segments := strings.FieldsFunc(path, func(r rune) bool { return r == '/' })
 	currentNode := t
 
 	// Traverse or create nodes for each segment
@@ -49,7 +55,7 @@ func (t *RouteTrieNode) AddRoute(path string, method string, rateLimitConfig con
 			// Create new child node
 			currentNode.children[segment] = &RouteTrieNode{
 				children:       make(map[string]*RouteTrieNode),
-				methodLimiters: make(map[string]ratelimit.Limiter),
+				methodLimiters: make(map[string]*routeBinding),
 			}
 		}
 
@@ -66,10 +72,25 @@ func (t *RouteTrieNode) AddRoute(path string, method string, rateLimitConfig con
 		rateLimitConfig.TTLSeconds,
 		rateLimitConfig.MaxBuckets,
 	)
-	currentNode.methodLimiters[method] = bucket
+	currentNode.methodLimiters[method] = &routeBinding{strings.Join(segments, "/"), rateLimitConfig, bucket}
 }
 
 func (t *RouteTrieNode) Match(path string, method string) ratelimit.Limiter {
+	if binding := t.match(path, method); binding != nil {
+		return binding.limiter
+	}
+	return nil
+}
+
+// MatchConfig returns the matched rule and its stable route pattern.
+func (t *RouteTrieNode) MatchConfig(path string, method string) (string, config.RateLimitConfig, bool) {
+	if binding := t.match(path, method); binding != nil {
+		return "/" + binding.path, binding.config, true
+	}
+	return "", config.RateLimitConfig{}, false
+}
+
+func (t *RouteTrieNode) match(path string, method string) *routeBinding {
 	// Remove leading slash for consistent parsing.
 	if len(path) > 0 && path[0] == '/' {
 		path = path[1:]
@@ -90,6 +111,9 @@ func (t *RouteTrieNode) Match(path string, method string) ratelimit.Limiter {
 
 		// Check for an exact-segment child first (more specific wins).
 		if child, exists := currentNode.children[segment]; exists {
+			if wildcard := currentNode.children["*"]; wildcard != nil {
+				lastWildcardNode = wildcard
+			}
 			currentNode = child
 		} else if wildcard, exists := currentNode.children["*"]; exists {
 			// Wildcard matches any remaining path — record as fallback but keep traversing.
@@ -98,20 +122,27 @@ func (t *RouteTrieNode) Match(path string, method string) ratelimit.Limiter {
 		} else {
 			// Dead end: fall back to the most-recent wildcard match.
 			if lastWildcardNode != nil {
-				return lastWildcardNode.methodLimiters[method]
+				return lastWildcardNode.lookup(method)
 			}
 			return nil
 		}
 	}
 
 	// Prefer the exact terminal node's limiter; fall back to wildcard.
-	if lim := currentNode.methodLimiters[method]; lim != nil {
+	if lim := currentNode.lookup(method); lim != nil {
 		return lim
 	}
 	if lastWildcardNode != nil {
-		return lastWildcardNode.methodLimiters[method]
+		return lastWildcardNode.lookup(method)
 	}
 	return nil
+}
+
+func (t *RouteTrieNode) lookup(method string) *routeBinding {
+	if binding := t.methodLimiters[method]; binding != nil {
+		return binding
+	}
+	return t.methodLimiters[""]
 }
 
 func (t *RouteTrieNode) HasRoute(path string, method string) bool {
@@ -150,5 +181,8 @@ func (t *RouteTrieNode) MatchMethod(method string) ratelimit.Limiter {
 	method = strings.ToUpper(method)
 
 	// Return the token bucket for this specific method
-	return t.methodLimiters[method]
+	if binding := t.methodLimiters[method]; binding != nil {
+		return binding.limiter
+	}
+	return nil
 }

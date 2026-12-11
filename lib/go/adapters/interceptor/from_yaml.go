@@ -15,6 +15,7 @@ package radixipgrpc
 import (
 	"context"
 	"log"
+	"net"
 	"sync/atomic"
 
 	"github.com/Mwangi-Derrick/radixip/lib/go/config"
@@ -40,6 +41,9 @@ func newYAMLState(cfg *config.RadixIpConfig, eng Engine) *yamlState {
 	if cfg.RadixIP.RateLimitRoutes.Enabled {
 		rt = policy.NewRouteTrie()
 		for _, route := range cfg.RadixIP.RateLimitRoutes.Routes {
+			if len(route.Methods) == 0 {
+				rt.AddRoute(route.Path, "", route.RateLimit)
+			}
 			for _, method := range route.Methods {
 				rt.AddRoute(route.Path, method, route.RateLimit)
 			}
@@ -62,6 +66,38 @@ type grpcWatcher struct {
 	watcher *config.Watcher
 	state   atomic.Pointer[yamlState]
 	engine  Engine
+	redis   *RedisLimiter
+}
+
+func (g *grpcWatcher) allow(ctx context.Context, s *yamlState, path string, ip net.IP) (bool, error) {
+	if g.redis != nil {
+		rule := s.cfg.RadixIP.RateLimit
+		id := "global"
+		if s.routeTrie != nil {
+			if route, matched, ok := s.routeTrie.MatchConfig(path, "POST"); ok {
+				rule, id = matched, route
+			}
+		}
+		allowed, err := g.redis.Allow(ctx, id, rule, ip)
+		if err != nil {
+			return false, status.Error(codes.Unavailable, "rate-limit backend unavailable")
+		}
+		return allowed, nil
+	}
+	key := bucketKey(ip, s.cfg.RadixIP.RateLimit.BucketMode.Mode)
+	if s.routeTrie != nil {
+		if limiter := s.routeTrie.Match(path, "POST"); limiter != nil {
+			return limiter.Allow(key), nil
+		}
+	}
+	return s.limiter.Allow(key), nil
+}
+
+func (g *grpcWatcher) denialCode(local int) codes.Code {
+	if g.redis != nil {
+		return codes.ResourceExhausted
+	}
+	return statusCodeToGRPC(local)
 }
 
 // UnaryInterceptor implements the gRPC unary interceptor for the watcher.
@@ -98,17 +134,9 @@ func (g *grpcWatcher) UnaryInterceptor() grpc.UnaryServerInterceptor {
 		}
 
 		if latest.RadixIP.RateLimit.Enabled && s.limiter != nil {
-			key := bucketKey(ip, latest.RadixIP.RateLimit.BucketMode.Mode)
-
-			var allowed bool
-			if s.routeTrie != nil {
-				if routeLimiter := s.routeTrie.Match(info.FullMethod, "POST"); routeLimiter != nil {
-					allowed = routeLimiter.Allow(key)
-				} else {
-					allowed = s.limiter.Allow(key)
-				}
-			} else {
-				allowed = s.limiter.Allow(key)
+			allowed, err := g.allow(ctx, s, info.FullMethod, ip)
+			if err != nil {
+				return nil, err
 			}
 
 			if !allowed {
@@ -124,7 +152,7 @@ func (g *grpcWatcher) UnaryInterceptor() grpc.UnaryServerInterceptor {
 					// Log but continue
 				}
 				return nil, status.Errorf(
-					statusCodeToGRPC(mwCfg.Responses.RateLimited),
+					g.denialCode(mwCfg.Responses.RateLimited),
 					"rate limited: IP %s exceeded rate limit",
 					ipStr,
 				)
@@ -170,17 +198,9 @@ func (g *grpcWatcher) StreamInterceptor() grpc.StreamServerInterceptor {
 		}
 
 		if latest.RadixIP.RateLimit.Enabled && s.limiter != nil {
-			key := bucketKey(ip, latest.RadixIP.RateLimit.BucketMode.Mode)
-
-			var allowed bool
-			if s.routeTrie != nil {
-				if routeLimiter := s.routeTrie.Match(info.FullMethod, "POST"); routeLimiter != nil {
-					allowed = routeLimiter.Allow(key)
-				} else {
-					allowed = s.limiter.Allow(key)
-				}
-			} else {
-				allowed = s.limiter.Allow(key)
+			allowed, err := g.allow(ctx, s, info.FullMethod, ip)
+			if err != nil {
+				return err
 			}
 
 			if !allowed {
@@ -196,7 +216,7 @@ func (g *grpcWatcher) StreamInterceptor() grpc.StreamServerInterceptor {
 					// Log but continue
 				}
 				return status.Errorf(
-					statusCodeToGRPC(mwCfg.Responses.RateLimited),
+					g.denialCode(mwCfg.Responses.RateLimited),
 					"rate limited: IP %s exceeded rate limit",
 					ipStr,
 				)
@@ -217,12 +237,17 @@ func (g *grpcWatcher) StreamInterceptor() grpc.StreamServerInterceptor {
 //
 // Returns a unary interceptor, stream interceptor, and a stop function.
 func NewFromYAML(path string, engine Engine) (grpc.UnaryServerInterceptor, grpc.StreamServerInterceptor, func(), error) {
+	return NewFromYAMLWithRedis(path, engine, nil)
+}
+
+// NewFromYAMLWithRedis optionally coordinates policy admissions with Redis.
+func NewFromYAMLWithRedis(path string, engine Engine, shared *RedisLimiter) (grpc.UnaryServerInterceptor, grpc.StreamServerInterceptor, func(), error) {
 	w, err := config.NewWatcher(path)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	gw := &grpcWatcher{watcher: w, engine: engine}
+	gw := &grpcWatcher{watcher: w, engine: engine, redis: shared}
 	gw.state.Store(newYAMLState(w.Current(), engine))
 
 	return gw.UnaryInterceptor(), gw.StreamInterceptor(), w.Stop, nil

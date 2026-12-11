@@ -24,6 +24,7 @@
 //!     .await?;
 //! ```
 
+pub mod redis_limit;
 pub mod from_yaml;
 pub use from_yaml::{
     GrpcWatchedRadixIpInterceptor, GrpcWatchedRadixIpLayer, GrpcWatchedRadixIpService,

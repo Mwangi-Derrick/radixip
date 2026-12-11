@@ -46,7 +46,11 @@ impl RouteTrie {
         for seg in segments {
             node = node.children.entry(seg.to_string()).or_default();
         }
-        let limiter = Arc::new(TokenBucketLimiter::new(cfg));
+        let limiter = Arc::new(RouteBinding {
+            path: format!("/{}", split_path(path).collect::<Vec<_>>().join("/")),
+            limiter: TokenBucketLimiter::new(cfg.clone()),
+            config: cfg,
+        });
         if methods.is_empty() {
             // Empty methods slice means "all methods" — store under the
             // catch-all key "".
@@ -65,6 +69,17 @@ impl RouteTrie {
     ///
     /// Returns `None` if no route matches at all.
     pub fn match_route(&self, method: &str, path: &str) -> Option<&TokenBucketLimiter> {
+        self.match_binding(method, path)
+            .map(|binding| &binding.limiter)
+    }
+
+    /// Return the stable path pattern and rate-limit rule for the matched route.
+    pub fn match_config(&self, method: &str, path: &str) -> Option<(&str, &RateLimitConfig)> {
+        self.match_binding(method, path)
+            .map(|binding| (binding.path.as_str(), &binding.config))
+    }
+
+    fn match_binding(&self, method: &str, path: &str) -> Option<&RouteBinding> {
         let method_upper = method.to_uppercase();
         let segments = split_path(path);
         let mut node = &self.root;
@@ -107,11 +122,17 @@ struct RouteTrieNode {
     children: HashMap<String, RouteTrieNode>,
     /// Method → limiter at this terminal node.
     /// The empty-string key acts as "match all methods".
-    limiters: HashMap<String, Arc<TokenBucketLimiter>>,
+    limiters: HashMap<String, Arc<RouteBinding>>,
+}
+
+struct RouteBinding {
+    path: String,
+    config: RateLimitConfig,
+    limiter: TokenBucketLimiter,
 }
 
 impl RouteTrieNode {
-    fn lookup(&self, method: &str) -> Option<&TokenBucketLimiter> {
+    fn lookup(&self, method: &str) -> Option<&RouteBinding> {
         // Exact method match first.
         self.limiters
             .get(method)

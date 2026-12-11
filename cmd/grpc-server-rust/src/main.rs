@@ -388,6 +388,55 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         grpc_addr
     );
 
+    if std::env::var_os("RADIXIP_RATE_LIMIT_REDIS_URL").is_none()
+        && (std::env::var_os("RADIXIP_RATE_LIMIT_MODE").is_some()
+            || std::env::var_os("RADIXIP_RATE_LIMIT_SENTINELS").is_some())
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "distributed quota options require RADIXIP_RATE_LIMIT_REDIS_URL",
+        )
+        .into());
+    }
+    let shared_quota = if let Ok(address) = std::env::var("RADIXIP_RATE_LIMIT_REDIS_URL") {
+        let namespace = std::env::var("RADIXIP_RATE_LIMIT_NAMESPACE")?;
+        let mode = std::env::var("RADIXIP_RATE_LIMIT_MODE").unwrap_or_else(|_| "atomic".into());
+        if !matches!(mode.as_str(), "atomic" | "reserved") {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid RADIXIP_RATE_LIMIT_MODE",
+            )
+            .into());
+        }
+        if !std::path::Path::new(&config_path).is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "distributed quota requires a policy config",
+            )
+            .into());
+        }
+        let limiter =
+            radixip_grpc_interceptor::redis_limit::RedisLimiter::new(&address, namespace)?;
+        let limiter = if let Ok(seeds) = std::env::var("RADIXIP_RATE_LIMIT_SENTINELS") {
+            limiter.with_sentinel(
+                &address,
+                std::env::var("RADIXIP_RATE_LIMIT_SENTINEL_MASTER")?,
+                &seeds,
+                std::env::var("RADIXIP_RATE_LIMIT_SENTINEL_USERNAME").ok(),
+                std::env::var("RADIXIP_RATE_LIMIT_SENTINEL_PASSWORD").ok(),
+            )?
+        } else {
+            limiter
+        };
+        Some(if mode == "reserved" {
+            limiter.with_reservations()
+        } else {
+            limiter
+        })
+    } else {
+        None
+    };
+
     if std::path::Path::new(&config_path).exists() {
         println!(
             "[Rust gRPC Server] 🔥 RadixIP policy hot-reloader active watching {}",
@@ -401,15 +450,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 true,
                 None,
             )));
-        let interceptor = radixip_grpc_interceptor::from_yaml::GrpcWatchedRadixIpInterceptor::new(
-            watcher, engine_dyn,
-        );
+        if let Some(shared) = shared_quota {
+            let layer = radixip_grpc_interceptor::from_yaml::GrpcWatchedRadixIpLayer::new(
+                watcher, engine_dyn,
+            )
+            .with_redis(shared);
+            TonicServer::builder()
+                .layer(layer)
+                .add_service(RadixServiceServer::new(service))
+                .serve_with_shutdown(grpc_addr, shutdown_signal())
+                .await?;
+        } else {
+            let interceptor =
+                radixip_grpc_interceptor::from_yaml::GrpcWatchedRadixIpInterceptor::new(
+                    watcher, engine_dyn,
+                );
 
-        TonicServer::builder()
-            .layer(tonic::service::interceptor(interceptor))
-            .add_service(RadixServiceServer::new(service))
-            .serve_with_shutdown(grpc_addr, shutdown_signal())
-            .await?;
+            TonicServer::builder()
+                .layer(tonic::service::interceptor(interceptor))
+                .add_service(RadixServiceServer::new(service))
+                .serve_with_shutdown(grpc_addr, shutdown_signal())
+                .await?;
+        }
     } else {
         println!(
             "[Rust gRPC Server] ℹ️ Config file {} not found. Running without policy interceptors.",

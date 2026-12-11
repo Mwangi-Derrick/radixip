@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -364,10 +365,44 @@ func main() {
 
 	srv := newServer()
 
+	var shared *radixipgrpc.RedisLimiter
+	if os.Getenv("RADIXIP_RATE_LIMIT_REDIS_URL") == "" && (os.Getenv("RADIXIP_RATE_LIMIT_MODE") != "" || os.Getenv("RADIXIP_RATE_LIMIT_SENTINELS") != "") {
+		log.Fatal("distributed quota options require RADIXIP_RATE_LIMIT_REDIS_URL")
+	}
+	if address := os.Getenv("RADIXIP_RATE_LIMIT_REDIS_URL"); address != "" {
+		namespace := os.Getenv("RADIXIP_RATE_LIMIT_NAMESPACE")
+		if namespace == "" {
+			log.Fatal("distributed quota requires RADIXIP_RATE_LIMIT_NAMESPACE")
+		}
+		if mode := os.Getenv("RADIXIP_RATE_LIMIT_MODE"); mode != "" && mode != "atomic" && mode != "reserved" {
+			log.Fatal("invalid RADIXIP_RATE_LIMIT_MODE")
+		}
+		if sidecarConfig == nil {
+			log.Fatal("distributed quota requires a valid policy config")
+		}
+		var err error
+		if seeds := os.Getenv("RADIXIP_RATE_LIMIT_SENTINELS"); seeds != "" {
+			shared, err = radixipgrpc.NewRedisSentinelLimiter(address, namespace,
+				os.Getenv("RADIXIP_RATE_LIMIT_SENTINEL_MASTER"), strings.Split(seeds, ","),
+				os.Getenv("RADIXIP_RATE_LIMIT_SENTINEL_USERNAME"), os.Getenv("RADIXIP_RATE_LIMIT_SENTINEL_PASSWORD"))
+		} else {
+			shared, err = radixipgrpc.NewRedisLimiter(address, namespace)
+		}
+		if err != nil {
+			log.Fatal(err)
+		}
+		if os.Getenv("RADIXIP_RATE_LIMIT_MODE") == "reserved" {
+			shared.EnableReservations()
+		}
+		defer shared.Close()
+	}
 	var serverOpts []grpc.ServerOption
 	if _, err := os.Stat(configPath); err == nil {
-		u, s, stopWatcher, err := radixipgrpc.NewFromYAML(configPath, &EngineAdapter{inner: srv.engine})
+		u, s, stopWatcher, err := radixipgrpc.NewFromYAMLWithRedis(configPath, &EngineAdapter{inner: srv.engine}, shared)
 		if err != nil {
+			if shared != nil {
+				log.Fatal("could not initialize distributed quota policy")
+			}
 			log.Printf("⚠️ Failed to initialize RadixIP YAML watcher from %s: %v", configPath, err)
 		} else {
 			defer stopWatcher()

@@ -145,12 +145,22 @@ impl Interceptor for GrpcWatchedRadixIpInterceptor {
 pub struct GrpcWatchedRadixIpLayer {
     watcher: Arc<ConfigWatcher>,
     engine: Arc<Box<dyn RadixEngine>>,
+    redis: Option<crate::redis_limit::RedisLimiter>,
 }
 
 impl GrpcWatchedRadixIpLayer {
     /// Create a new hot-reloading RadixIP layer.
     pub fn new(watcher: Arc<ConfigWatcher>, engine: Arc<Box<dyn RadixEngine>>) -> Self {
-        Self { watcher, engine }
+        Self {
+            watcher,
+            engine,
+            redis: None,
+        }
+    }
+
+    pub fn with_redis(mut self, redis: crate::redis_limit::RedisLimiter) -> Self {
+        self.redis = Some(redis);
+        self
     }
 }
 
@@ -162,6 +172,7 @@ impl<S> Layer<S> for GrpcWatchedRadixIpLayer {
             inner: service,
             watcher: self.watcher.clone(),
             engine: self.engine.clone(),
+            redis: self.redis.clone(),
         }
     }
 }
@@ -172,6 +183,7 @@ pub struct GrpcWatchedRadixIpService<S> {
     inner: S,
     watcher: Arc<ConfigWatcher>,
     engine: Arc<Box<dyn RadixEngine>>,
+    redis: Option<crate::redis_limit::RedisLimiter>,
 }
 
 impl<S, ReqBody, ResBody> Service<Request<ReqBody>> for GrpcWatchedRadixIpService<S>
@@ -191,9 +203,11 @@ where
     }
 
     fn call(&mut self, req: Request<ReqBody>) -> Self::Future {
-        let mut inner = self.inner.clone();
+        let next = self.inner.clone();
+        let mut inner = std::mem::replace(&mut self.inner, next);
         let watcher = self.watcher.clone();
         let engine = self.engine.clone();
+        let redis = self.redis.clone();
 
         // Extract headers before moving req into the async block.
         let xff = req
@@ -206,7 +220,15 @@ where
             .get("x-real-ip")
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
-        let remote_addr = req.extensions().get::<std::net::SocketAddr>().copied();
+        let remote_addr = req
+            .extensions()
+            .get::<std::net::SocketAddr>()
+            .copied()
+            .or_else(|| {
+                req.extensions()
+                    .get::<tonic::transport::server::TcpConnectInfo>()?
+                    .remote_addr()
+            });
 
         Box::pin(async move {
             let state = watcher.state(); // Wait-free atomic pointer load
@@ -224,6 +246,11 @@ where
             ) {
                 Ok(ip) => ip,
                 Err(_e) => {
+                    if redis.is_some() {
+                        return Ok(grpc_failure(Status::invalid_argument(
+                            "failed to extract IP",
+                        )));
+                    }
                     let mut res = Response::new(ResBody::default());
                     *res.status_mut() = http::StatusCode::BAD_REQUEST;
                     res.headers_mut().insert(
@@ -236,6 +263,9 @@ where
 
             // 2. Blocklist check.
             if bl_cfg.enabled && engine.lookup(&ip).is_some() {
+                if redis.is_some() {
+                    return Ok(grpc_failure(Status::permission_denied("blocked IP")));
+                }
                 let status = http::StatusCode::from_u16(responses.blocked)
                     .unwrap_or(http::StatusCode::FORBIDDEN);
                 let mut res = Response::new(ResBody::default());
@@ -250,6 +280,33 @@ where
             // 3. Rate limit check — route-specific trie first (gRPC path = /pkg.Svc/Method), then global.
             if rl_cfg.enabled {
                 let rpc_path = req.uri().path().to_string();
+                if let Some(redis) = redis {
+                    let (key, rule) = state
+                        .route_trie
+                        .as_ref()
+                        .and_then(|trie| trie.match_config("POST", &rpc_path))
+                        .unwrap_or(("global", rl_cfg));
+                    return match redis.allow(key, rule, ip).await {
+                        Ok(true) => inner.call(req).await,
+                        Ok(false) => {
+                            if state
+                                .auto_ban
+                                .as_ref()
+                                .is_some_and(|tracker| tracker.record_violation(ip))
+                            {
+                                return Ok(grpc_failure(Status::permission_denied(
+                                    "auto-banned IP",
+                                )));
+                            }
+                            Ok(grpc_failure(Status::resource_exhausted(
+                                "rate limit exceeded",
+                            )))
+                        }
+                        Err(_) => Ok(grpc_failure(Status::unavailable(
+                            "rate-limit backend unavailable",
+                        ))),
+                    };
+                }
                 let limiter_to_use = state
                     .route_trie
                     .as_ref()
@@ -293,4 +350,14 @@ where
             inner.call(req).await
         })
     }
+}
+
+fn grpc_failure<B: Default>(status: Status) -> Response<B> {
+    let mut response = Response::new(B::default());
+    response.headers_mut().insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("application/grpc"),
+    );
+    let _ = status.add_header(response.headers_mut());
+    response
 }
