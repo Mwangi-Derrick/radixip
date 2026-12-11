@@ -6,21 +6,21 @@
 //!
 //! # Quick start
 //! ```no_run
-//! use radixip_policy::PolicyEngine;
-//! use radixip_config::RateLimitConfig;
+//! use radixip::RadixEngine;
+//! use radixip_config::RadixIpConfig;
+//! use radixip_policy::{PackedIp, PolicyDecisionCode, PolicyHandle};
+//! use std::{net::IpAddr, sync::Arc};
 //!
-//! let cfg = RateLimitConfig::builder()
-//!     .capacity(100)
-//!     .refill_rate(10)
-//!     .build();
-//!
-//! let engine = PolicyEngine::new(radix_engine, cfg);
-//!
-//! match engine.check(&ip, xff, x_real_ip, remote_addr) {
-//!     PolicyDecision::Allow  => { /* pass */ }
-//!     PolicyDecision::Block  => { /* 403 */ }
-//!     PolicyDecision::Limit  => { /* 429 */ }
+//! # fn check(engine: Arc<Box<dyn RadixEngine>>) -> Result<(), Box<dyn std::error::Error>> {
+//! let config = RadixIpConfig::from_file("radixip.yaml")?;
+//! let policy = PolicyHandle::new(engine, &config);
+//! let ip = "203.0.113.5".parse::<IpAddr>()?;
+//! let decision = policy.check(PackedIp::from(ip)).map(|result| result.decision);
+//! if decision == Some(PolicyDecisionCode::Limit) {
+//!     // Return HTTP 429 to the caller.
 //! }
+//! # Ok(())
+//! # }
 //! ```
 
 pub mod auto_ban;

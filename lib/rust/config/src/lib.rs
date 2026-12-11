@@ -6,11 +6,15 @@
 //!
 //! # Example (from file)
 //! ```no_run
+//! use radixip_config::RadixIpConfig;
+//!
 //! let cfg = RadixIpConfig::from_file("radixip.yaml").unwrap();
 //! ```
 //!
 //! # Example (programmatic)
 //! ```
+//! use radixip_config::{BucketKeyMode, RateLimitConfig};
+//!
 //! let cfg = RateLimitConfig::builder()
 //!     .capacity(100)
 //!     .refill_rate(10)
