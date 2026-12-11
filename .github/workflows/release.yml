@@ -338,6 +338,8 @@ jobs:
             runner: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EFFECTIVE_TAG }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -345,7 +347,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install cross-compilation toolchain (Linux aarch64 only)
@@ -355,15 +357,13 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu
           cargo install cross --git https://github.com/cross-rs/cross
 
-      - name: Install napi-rs CLI
-        run: npm install -g @napi-rs/cli
-
       - name: Build Node addon
         working-directory: lib/node
         shell: bash
         run: |
-          npm install
-          napi build --platform --release --target ${{ matrix.target }}
+          node -e 'if ("node-addon-v" + require("./package.json").version !== process.env.EFFECTIVE_TAG) process.exit(1)'
+          npm ci
+          npx --no-install napi build --platform --release --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
 
@@ -389,21 +389,36 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EFFECTIVE_TAG }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Download all .node artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: node-addon-*
-          merge-multiple: true
-          path: lib/node/prebuilt
+          path: node-artifacts
+
+      - name: Assemble and verify the npm package
+        shell: bash
+        run: |
+          version="${EFFECTIVE_TAG#node-addon-v}"
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-msvc; do
+            mapfile -t binaries < <(find "node-artifacts/node-addon-$target" -type f -name '*.node')
+            test "${#binaries[@]}" -eq 1
+            install -D "${binaries[0]}" "lib/node/prebuilt/$target/radixip.node"
+          done
+          tarball="$(npm pack ./lib/node --ignore-scripts --silent)"
+          mkdir node-package
+          tar -xzf "$tarball" -C node-package
+          node test/node-binding-policy.cjs node-package/package "$version"
+          echo "NODE_TARBALL=$tarball" >> "$GITHUB_ENV"
 
       - name: Publish to npm
-        working-directory: lib/node
-        run: npm publish --access public --ignore-scripts || true
+        run: npm publish "./$NODE_TARBALL" --access public --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -442,6 +457,8 @@ jobs:
             platform: windows
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EFFECTIVE_TAG }}
 
       - name: Build wheels via Maturin Action
         uses: PyO3/maturin-action@v1
@@ -474,6 +491,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EFFECTIVE_TAG }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -484,6 +503,16 @@ jobs:
           pattern: python-wheel-*
           merge-multiple: true
           path: dist
+
+      - name: Verify the Python wheel
+        shell: bash
+        run: |
+          version="${EFFECTIVE_TAG#python-wheel-v}"
+          python -c 'import os, tomllib; assert "python-wheel-v" + tomllib.load(open("lib/python/pyproject.toml", "rb"))["project"]["version"] == os.environ["EFFECTIVE_TAG"]'
+          mapfile -t linux_wheels < <(find dist -name "radixip-$version-*manylinux*x86_64.whl")
+          test "${#linux_wheels[@]}" -eq 1
+          python -m pip install --no-deps "${linux_wheels[0]}"
+          python test/python-binding-policy.py "$version"
 
       - name: Publish to PyPI (OIDC trusted publishing)
         uses: pypa/gh-action-pypi-publish@release/v1
