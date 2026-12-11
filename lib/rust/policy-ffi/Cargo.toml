@@ -1,6 +1,6 @@
 [package]
 name = "radixip-policy-ffi"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "C ABI for RadixIP configuration and policy decisions"
 license.workspace = true
@@ -10,7 +10,7 @@ repository.workspace = true
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
-radixip_rs = { path = "../engine", version = "1.1.1", features = ["redis"] }
+radixip_rs = { workspace = true, features = ["redis"] }
 radixip-config = { path = "../config", version = "0.2.0" }
 radixip-policy = { path = "../policy", version = "0.2.0" }
 tokio = { workspace = true }

@@ -229,12 +229,12 @@ jobs:
   # 3. Build C/C++ shared libraries
   # ===========================================================================
   build-c-libs:
-    name: Build C shared lib (${{ matrix.target }})
+    name: Build C shared libraries (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     needs: create-release
     if: |
       always() &&
-      needs.create-release.result != 'cancelled' &&
+      needs.create-release.result == 'success' &&
       (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/c-lib-v')) ||
         (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'c-lib-v'))
@@ -245,67 +245,71 @@ jobs:
         include:
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
-            artifact: libradixip.so
+            prefix: lib
+            extension: so
+            suffix: ''
           - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-latest
-            artifact: libradixip-aarch64.so
-            cross: true
+            runner: ubuntu-24.04-arm
+            prefix: lib
+            extension: so
+            suffix: -aarch64
           - target: x86_64-apple-darwin
-            runner: macos-latest
-            artifact: libradixip.dylib
+            runner: macos-15-intel
+            prefix: lib
+            extension: dylib
+            suffix: ''
           - target: aarch64-apple-darwin
-            runner: macos-latest
-            artifact: libradixip-arm64.dylib
+            runner: macos-15
+            prefix: lib
+            extension: dylib
+            suffix: -arm64
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
-            artifact: radixip.dll
+            prefix: ''
+            extension: dll
+            suffix: ''
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EFFECTIVE_TAG }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install cross (for aarch64 Linux)
-        if: matrix.cross
-        run: cargo install cross --git https://github.com/cross-rs/cross
+      - name: Build engine and policy ABI libraries
+        run: cargo build --locked --release --target ${{ matrix.target }} -p radixip_rs -p radixip-policy-ffi --features radixip_rs/ffi
 
-      - name: Build (native)
-        if: '!matrix.cross'
-        run: cargo build -p radixip_rs --release --target ${{ matrix.target }}
-
-      - name: Build (cross)
-        if: matrix.cross
-        run: cross build -p radixip_rs --release --target ${{ matrix.target }}
-
-      - name: Copy library artifact
+      - name: Stage shared libraries
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          PREFIX: ${{ matrix.prefix }}
+          EXTENSION: ${{ matrix.extension }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
-          TARGET_DIR="target/${{ matrix.target }}/release"
-          src=$(find "$TARGET_DIR" -maxdepth 1 -type f \
-            \( -name "*.so" -o -name "*.dylib" -o -name "*.dll" \) | head -n1)
-          if [ -z "$src" ]; then
-            echo "ERROR: No shared library found in $TARGET_DIR"
-            ls -la "$TARGET_DIR" || true
-            exit 1
+          build_dir="target/$TARGET/release"
+          mkdir c-release
+          cp "$build_dir/${PREFIX}radixip.$EXTENSION" "c-release/${PREFIX}radixip${SUFFIX}.$EXTENSION"
+          cp "$build_dir/${PREFIX}radixip_policy_ffi.$EXTENSION" "c-release/${PREFIX}radixip_policy_ffi${SUFFIX}.$EXTENSION"
+          if [[ "$EXTENSION" == dll ]]; then
+            cp "$build_dir/radixip.dll.lib" c-release/radixip.lib
+            cp "$build_dir/radixip_policy_ffi.dll.lib" c-release/radixip_policy_ffi.lib
           fi
-          cp -v "$src" "${{ matrix.artifact }}"
 
-      - name: Upload library to Release
-        uses: softprops/action-gh-release@v2
-        continue-on-error: true   # idempotent re-upload
-        with:
-          tag_name: ${{ env.EFFECTIVE_TAG }}
-          files: ${{ matrix.artifact }}
-
-      - name: Upload header files (Linux x86_64 only)
+      - name: Test exported ABI with a C compiler
         if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: bash test/c-binding-policy.sh "$PWD/c-release"
+
+      - name: Stage headers
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cp lib/cpp/include/radixip.h lib/cpp/include/RadixEngine.hpp lib/rust/ffi/radixip_policy.h c-release/
+
+      - name: Upload release assets
         uses: softprops/action-gh-release@v2
-        continue-on-error: true
         with:
           tag_name: ${{ env.EFFECTIVE_TAG }}
-          files: |
-            lib/cpp/include/radixip.h
-            lib/cpp/include/RadixEngine.hpp
+          fail_on_unmatched_files: true
+          files: c-release/*
 
   # ===========================================================================
   # 4. Build Node native addons
