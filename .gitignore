@@ -19,6 +19,7 @@ deploy/operator/bin
 # Rust
 **/target/
 **/Cargo.lock
+!/Cargo.lock
 
 # Node
 **/node_modules

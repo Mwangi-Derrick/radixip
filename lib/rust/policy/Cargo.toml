@@ -1,6 +1,6 @@
 [package]
 name        = "radixip-policy"
-version     = "0.1.0"
+version = "0.2.0"
 edition.workspace    = true
 authors.workspace    = true
 license.workspace    = true
@@ -14,7 +14,7 @@ categories  = ["network-programming", "caching"]
 
 [dependencies]
 radixip_rs    = { workspace = true }
-radixip-config = { path = "../config", version = "0.1.0" }
+radixip-config = { path = "../config", version = "0.2.0" }
 serde         = { workspace = true }
 thiserror     = { workspace = true }
 tracing       = { workspace = true }

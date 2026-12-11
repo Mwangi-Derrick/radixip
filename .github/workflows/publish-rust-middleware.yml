@@ -10,24 +10,36 @@ permissions:
   packages: write
 
 jobs:
-  release-rust:
-    name: Create GitHub Release for Rust Middleware
+  verify:
+    name: Verify Rust Middleware and Redis compatibility
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        continue-on-error: true   # idempotent - a 422 "already exists" is fine
         with:
-          name: "RadixIP Rust Middleware ${{ github.ref_name }}"
-          generate_release_notes: true
-          make_latest: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - name: Verify tag and Rust packages
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 | python3 -c '
+          import json, os, sys
+          names = {"radixip-config", "radixip-policy", "radixip-tower", "radixip-axum",
+                   "radixip-actix", "radixip-grpc-interceptor"}
+          expected = os.environ["GITHUB_REF_NAME"].removeprefix("rust-mw-v")
+          versions = {p["name"]: p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] in names}
+          if versions != dict.fromkeys(names, expected):
+              sys.exit(f"Release tag and crate versions differ: {versions}")
+          '
+          cargo test --locked -p radixip-config -p radixip-policy -p radixip-tower -p radixip-axum -p radixip-actix -p radixip-grpc-interceptor
+          cargo package --locked -p radixip-config -p radixip-policy -p radixip-tower -p radixip-axum -p radixip-actix -p radixip-grpc-interceptor
+      - run: bash test/redis-quota-parity.sh
 
   publish-rust-middleware:
     name: Publish Rust Middleware to crates.io
     runs-on: ubuntu-latest
-    needs: release-rust
+    needs: verify
     environment: publishing
     steps:
       - uses: actions/checkout@v4
@@ -189,3 +201,18 @@ jobs:
 
           echo ""
           echo "All crates published successfully."
+
+  release-rust:
+    name: Create GitHub Release for Rust Middleware
+    needs: publish-rust-middleware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true   # idempotent - a 422 "already exists" is fine
+        with:
+          name: "RadixIP Rust Middleware ${{ github.ref_name }}"
+          generate_release_notes: true
+          make_latest: true

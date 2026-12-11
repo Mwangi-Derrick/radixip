@@ -1,6 +1,6 @@
 [package]
 name = "radixip-tower"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Tower middleware for RadixIP IP blocklists, rate limiting, and auto-banning"
 license.workspace = true
@@ -10,8 +10,8 @@ keywords = ["tower", "middleware", "rate-limiting", "ip", "security"]
 categories = ["web-programming", "network-programming"]
 
 [dependencies]
-radixip-policy = { path = "../../policy", version = "0.1.0" }
-radixip-config = { path = "../../config", version = "0.1.0" }
+radixip-policy = { path = "../../policy", version = "0.2.0" }
+radixip-config = { path = "../../config", version = "0.2.0" }
 radixip_rs = { workspace = true }
 tracing = { workspace = true }
 tower = "0.5.3"
