@@ -693,7 +693,7 @@ See [ARCHITECTURE.md](../../ARCHITECTURE.md) for the full design rationale, hybr
 ### Kubernetes & Operations 🔨
 - [x] Redis Pub/Sub for distributed sync
 - [x] Kubernetes Operator for automated deployment
-- [ ] Redis HA failover support
+- [X] Redis HA failover support
 - [x] Prometheus metrics integration
 - [x] gRPC service layer
 - [ ] Helm charts for one-command install
