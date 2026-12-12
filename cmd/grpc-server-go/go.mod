@@ -33,7 +33,7 @@ require (
 )
 
 // Point to local paths
-replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/grpc-interceptor => ../../lib/go/adapters/interceptor
+replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/grpc-interceptor => ../../lib/go/adapters/grpc-interceptor
 
 replace github.com/Mwangi-Derrick/radixip/lib/go/config => ../../lib/go/config
 
@@ -43,4 +43,4 @@ replace github.com/Mwangi-Derrick/radixip/lib/go/engine => ../../lib/go/engine
 
 replace github.com/Mwangi-Derrick/radixip/lib/go/xdp => ../../lib/go/xdp
 
-replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip/v1
+replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip

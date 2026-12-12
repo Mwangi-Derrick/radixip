@@ -54,7 +54,7 @@ wait_for sentinel_quorum
 export RADIXIP_TEST_REDIS_URL="redis://127.0.0.1:$primary"
 export RADIXIP_TEST_NAMESPACE=sentinel
 export RADIXIP_TEST_SENTINELS="127.0.0.1:$first,127.0.0.1:$second,127.0.0.1:$third"
-RADIXIP_TEST_QUOTA_PHASE=go-first go -C lib/go/adapters/interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
+RADIXIP_TEST_QUOTA_PHASE=go-first go -C lib/go/adapters/grpc-interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
 replicated() {
   test "$(docker exec "$replica_id" redis-cli -p "$replica" DBSIZE)" = 3
 }
@@ -65,4 +65,4 @@ promoted() {
 }
 wait_for promoted
 cargo +stable test --locked -p radixip-grpc-interceptor redis_quota_parity
-RADIXIP_TEST_QUOTA_PHASE=go-last go -C lib/go/adapters/interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
+RADIXIP_TEST_QUOTA_PHASE=go-last go -C lib/go/adapters/grpc-interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'

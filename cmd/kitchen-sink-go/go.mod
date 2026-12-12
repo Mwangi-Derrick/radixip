@@ -10,7 +10,7 @@ replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/echo => ../../lib/go/a
 
 replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/fiber => ../../lib/go/adapters/fiber
 
-replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/grpc-interceptor => ../../lib/go/adapters/interceptor
+replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/grpc-interceptor => ../../lib/go/adapters/grpc-interceptor
 
 replace github.com/Mwangi-Derrick/radixip/lib/go/adapters/chi => ../../lib/go/adapters/chi
 
@@ -20,7 +20,7 @@ replace github.com/Mwangi-Derrick/radixip/lib/go/engine => ../../lib/go/engine
 
 replace github.com/Mwangi-Derrick/radixip/lib/go/config => ../../lib/go/config
 
-replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip/v1
+replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip
 
 require (
 	github.com/Mwangi-Derrick/radixip/lib/go/adapters/chi v0.0.0-00010101000000-000000000000

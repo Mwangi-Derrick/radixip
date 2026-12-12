@@ -15,4 +15,4 @@ require (
 	google.golang.org/protobuf v1.36.12-0.20260120151049-f2248ac996af // indirect
 )
 
-replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip/v1
+replace github.com/Mwangi-Derrick/radixip/proto/radixip => ../../proto/radixip

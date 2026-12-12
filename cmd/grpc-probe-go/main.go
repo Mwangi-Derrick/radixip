@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	pb "github.com/Mwangi-Derrick/radixip/proto/radixip"
+	pb "github.com/Mwangi-Derrick/radixip/proto/radixip/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"

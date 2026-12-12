@@ -18,7 +18,7 @@ import (
 	radixipconfig "github.com/Mwangi-Derrick/radixip/lib/go/config"
 	radixip "github.com/Mwangi-Derrick/radixip/lib/go/engine"
 	radixipxdp "github.com/Mwangi-Derrick/radixip/lib/go/xdp"
-	pb "github.com/Mwangi-Derrick/radixip/proto/radixip"
+	pb "github.com/Mwangi-Derrick/radixip/proto/radixip/v1"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/redis/go-redis/v9"

@@ -7,7 +7,7 @@ Because the middleware uses the standard `func(http.Handler) http.Handler` signa
 ## Install
 
 ```bash
-go get github.com/Mwangi-Derrick/radixip/lib/go/adapters/nethttp
+go get github.com/Mwangi-Derrick/radixip/lib/go/adapters/net_http
 ```
 
 ## Hot-reloaded configuration

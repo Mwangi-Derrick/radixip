@@ -17,7 +17,7 @@ import (
 	radixipgrpc "github.com/Mwangi-Derrick/radixip/lib/go/adapters/grpc-interceptor"
 	radixipnethttp "github.com/Mwangi-Derrick/radixip/lib/go/adapters/net_http"
 	engine "github.com/Mwangi-Derrick/radixip/lib/go/engine"
-	radixipv1 "github.com/Mwangi-Derrick/radixip/proto/radixip"
+	radixipv1 "github.com/Mwangi-Derrick/radixip/proto/radixip/v1"
 
 	gogin "github.com/gin-gonic/gin"
 	gochi "github.com/go-chi/chi/v5"

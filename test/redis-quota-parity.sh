@@ -18,6 +18,6 @@ done
 docker exec "$container" redis-cli ping
 export RADIXIP_TEST_REDIS_URL="redis://$(docker port "$container" 6379/tcp)"
 export RADIXIP_TEST_NAMESPACE=parity
-RADIXIP_TEST_QUOTA_PHASE=go-first go -C lib/go/adapters/interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
+RADIXIP_TEST_QUOTA_PHASE=go-first go -C lib/go/adapters/grpc-interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
 cargo +stable test --locked -p radixip-grpc-interceptor redis_quota_parity
-RADIXIP_TEST_QUOTA_PHASE=go-last go -C lib/go/adapters/interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
+RADIXIP_TEST_QUOTA_PHASE=go-last go -C lib/go/adapters/grpc-interceptor test -p 2 -count=1 -run '^TestRedisQuotaParity$'
