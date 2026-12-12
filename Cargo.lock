@@ -2888,7 +2888,7 @@ dependencies = [
 
 [[package]]
 name = "radixip_rs"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "arc-swap",
  "async-std",
