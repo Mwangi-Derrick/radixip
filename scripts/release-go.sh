@@ -79,7 +79,7 @@ case "$step" in
     ;;
   proxy)
     temporary="$(mktemp -d)"
-    trap 'rm -rf "$temporary"' EXIT
+    trap 'chmod -R u+w "$temporary" 2>/dev/null || true; rm -rf "$temporary"' EXIT
     cd "$temporary"
     export GOPROXY=https://proxy.golang.org GONOPROXY=none GOSUMDB=sum.golang.org
     export GOMODCACHE="$temporary/modcache" GOBIN="$temporary/bin"
