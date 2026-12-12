@@ -696,7 +696,7 @@ See [ARCHITECTURE.md](../../ARCHITECTURE.md) for the full design rationale, hybr
 - [X] Redis HA failover support
 - [x] Prometheus metrics integration
 - [x] gRPC service layer
-- [ ] Helm charts for one-command install
+- [x] [Helm chart](../../deploy/helm/radixip) for installing the operator and CRD from a repository checkout
 
 ### Hardware Acceleration (NEW) 🔨
 - [ ] **FPGA acceleration for LPM lookups** - Offload critical path to hardware (projected 2-5 ns lookups, parallel processing)
