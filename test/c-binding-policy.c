@@ -8,6 +8,7 @@ int main(int argc, char **argv) {
     assert(engine != NULL);
     assert(radix_engine_insert(engine, "203.0.113.0/24", "{}") == 0);
     assert(radix_engine_contains(engine, "203.0.113.5"));
+    assert(!radix_engine_contains(engine, "198.51.100.10"));
     radix_engine_free(engine);
 
     assert(argc > 1);

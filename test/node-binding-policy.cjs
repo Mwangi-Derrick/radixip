@@ -4,8 +4,12 @@ const os = require('node:os');
 const path = require('node:path');
 
 const packageDir = path.resolve(process.argv[2]);
-const { RadixPolicy } = require(packageDir);
+const { RadixIp, RadixPolicy } = require(packageDir);
 assert.equal(require(path.join(packageDir, "package.json")).version, process.argv[3]);
+const engine = new RadixIp();
+engine.insert('192.0.2.0/24', { value: 'office', attributes: {} });
+assert.equal(engine.lookup('192.0.2.10')?.value, 'office');
+assert.equal(engine.lookup('198.51.100.10'), null);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'radixip-node-'));
 try {
   for (const algorithm of [
@@ -28,4 +32,4 @@ try {
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }
-console.log('Node package configuration and five rate limit algorithms passed');
+console.log('Node package CIDR lookup and five rate limit algorithms passed');

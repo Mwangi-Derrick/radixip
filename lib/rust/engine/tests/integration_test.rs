@@ -70,6 +70,55 @@ fn test_all_rust_engine_and_node_combinations() {
 }
 
 #[test]
+fn compressed_lookup_keeps_cidrs_and_address_families_distinct() {
+    for variant in [
+        NodeVariant::NormalRadixNode,
+        NodeVariant::AtomicRadixNode,
+        NodeVariant::PaddedRadixNode,
+        NodeVariant::LockFreeRadixNode,
+    ] {
+        let engine = EngineWrapper::new(EngineVariant::Standard, variant, true, Some(1));
+
+        let office = "192.0.2.0/24".parse().unwrap();
+        let other_network = "198.51.100.0/24".parse().unwrap();
+        let office_ip = "192.0.2.10".parse().unwrap();
+        let other_ip = "198.51.100.10".parse().unwrap();
+        let left_ip = "10.0.0.1".parse().unwrap();
+        let ipv6 = "2001:db8::1".parse().unwrap();
+
+        engine.insert(office, Metadata::new("office")).unwrap();
+        assert_eq!(engine.lookup(&office_ip), Some(Metadata::new("office")));
+        assert_eq!(engine.lookup(&other_ip), None, "{variant:?}");
+        assert!(!engine.contains(&other_network));
+        assert_eq!(engine.remove(&other_network), None);
+
+        engine
+            .insert(other_network, Metadata::new("other"))
+            .unwrap();
+        engine
+            .insert("10.0.0.0/8".parse().unwrap(), Metadata::new("left"))
+            .unwrap();
+        assert_eq!(engine.lookup(&left_ip), Some(Metadata::new("left")));
+        assert_eq!(engine.lookup(&office_ip), Some(Metadata::new("office")));
+        assert_eq!(engine.lookup(&other_ip), Some(Metadata::new("other")));
+
+        let default_v4 = "0.0.0.0/0".parse().unwrap();
+        let default_v6 = "::/0".parse().unwrap();
+        engine.insert(default_v4, Metadata::new("ipv4")).unwrap();
+        engine.insert(default_v6, Metadata::new("ipv6")).unwrap();
+        assert_eq!(engine.lookup(&ipv6), Some(Metadata::new("ipv6")));
+        assert_eq!(engine.lookup(&office_ip), Some(Metadata::new("office")));
+        assert_eq!(engine.remove(&office), Some(Metadata::new("office")));
+        assert_eq!(engine.lookup(&office_ip), Some(Metadata::new("ipv4")));
+        assert_eq!(engine.remove(&default_v4), Some(Metadata::new("ipv4")));
+        assert!(engine.contains(&default_v6));
+        engine.clear();
+        assert_eq!(engine.lookup(&other_ip), None);
+        assert_eq!(engine.lookup(&ipv6), None);
+    }
+}
+
+#[test]
 fn test_ipv6_longest_prefix_match() {
     for compressed in &[false, true] {
         let engine = EngineWrapper::new(

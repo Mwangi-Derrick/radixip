@@ -201,9 +201,8 @@ fn common_prefix_len(a: &[u8], a_len: usize, b: &[u8], b_len: usize) -> usize {
 fn ip_to_bytes(ip: IpAddr) -> [u8; 16] {
     match ip {
         IpAddr::V4(v4) => {
-            let octets = v4.octets();
             let mut result = [0u8; 16];
-            result[12..16].copy_from_slice(&octets); // IPv4 in last 4 bytes
+            result[..4].copy_from_slice(&v4.octets());
             result
         }
         IpAddr::V6(v6) => v6.octets(),
@@ -212,7 +211,8 @@ fn ip_to_bytes(ip: IpAddr) -> [u8; 16] {
 
 #[derive(Clone)]
 pub struct CompressedTree {
-    root: Arc<dyn Node>,
+    ipv4_root: Arc<dyn Node>,
+    ipv6_root: Arc<dyn Node>,
     node_builder: NodeBuilder,
 }
 
@@ -235,8 +235,16 @@ impl CompressedTree {
         };
         let builder = NodeBuilder::new(variant);
         Self {
-            root: builder.build(),
+            ipv4_root: builder.build(),
+            ipv6_root: builder.build(),
             node_builder: builder,
+        }
+    }
+
+    fn root(&self, ip: IpAddr) -> &Arc<dyn Node> {
+        match ip {
+            IpAddr::V4(_) => &self.ipv4_root,
+            IpAddr::V6(_) => &self.ipv6_root,
         }
     }
 
@@ -376,10 +384,6 @@ impl CompressedTree {
     fn lookup_inner(node: &Arc<dyn Node>, key: &[u8], depth: usize) -> Option<Metadata> {
         let (edge_bits, edge_len) = node_edge(node);
 
-        if edge_len == 0 && node.metadata().is_none() {
-            return None;
-        }
-
         let remaining = (key.len() * 8).saturating_sub(depth);
         let key_rem = extract_bits(key, depth, remaining);
         let shared = common_prefix_len(&edge_bits, edge_len, &key_rem, remaining);
@@ -488,7 +492,7 @@ impl RouteTree for CompressedTree {
         let key = ip_to_bytes(ip);
         let key_len = prefix.prefix() as usize;
         let is_new = Self::insert_inner(
-            &self.root,
+            self.root(ip),
             &self.node_builder,
             &key,
             key_len,
@@ -501,25 +505,27 @@ impl RouteTree for CompressedTree {
 
     fn lookup(&self, ip: &IpAddr) -> Option<Metadata> {
         let key = ip_to_bytes(*ip);
-        Self::lookup_inner(&self.root, &key, 0)
+        let key = if ip.is_ipv4() { &key[..4] } else { &key[..] };
+        Self::lookup_inner(self.root(*ip), key, 0)
     }
 
     fn remove(&self, prefix: &IpNetwork) -> Option<Metadata> {
         let ip = prefix.network();
         let key = ip_to_bytes(ip);
         let key_len = prefix.prefix() as usize;
-        Self::remove_inner(&self.root, &key, key_len, 0)
+        Self::remove_inner(self.root(ip), &key, key_len, 0)
     }
 
     fn contains(&self, prefix: &IpNetwork) -> bool {
         let ip = prefix.network();
         let key = ip_to_bytes(ip);
         let key_len = prefix.prefix() as usize;
-        Self::contains_inner(&self.root, &key, key_len, 0)
+        Self::contains_inner(self.root(ip), &key, key_len, 0)
     }
 
     fn clear(&self) {
-        Self::clear_inner(&self.root);
+        Self::clear_inner(&self.ipv4_root);
+        Self::clear_inner(&self.ipv6_root);
     }
 }
 
