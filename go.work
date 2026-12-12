@@ -12,13 +12,13 @@ use (
 	./lib/go/adapters/echo
 	./lib/go/adapters/fiber
 	./lib/go/adapters/gin
-	./lib/go/adapters/interceptor
+	./lib/go/adapters/grpc-interceptor
 	./lib/go/adapters/net_http
 	./lib/go/config
 	./lib/go/engine
 	./lib/go/policy
 	./lib/go/xdp
-	./proto/radixip/v1
+	./proto/radixip
 	./scripts/seed_blocklist
 	./scripts/spoof_proxy
 	./scripts/testapp
