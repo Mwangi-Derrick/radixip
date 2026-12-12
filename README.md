@@ -23,7 +23,7 @@ For HTTP applications, start with the [middleware guide](docs/middleware.md). Fo
 | Reproduce numbers | [Benchmark methodology](docs/guides/benchmark-methodology.md) · [Project design and benchmark results](docs/guides/project-overview.md) |
 | Deploy on Kubernetes | [RadixIP operator](deploy/operator/README.md) |
 
-## Redis HA roadmap
+## Redis HA Failover
 
 The sidecar Redis quota guide covers standalone endpoints, Sentinel primary discovery, and connecting through an existing Redis operator’s primary service. Validate promotion and outage behavior in the deployment environment before relying on global quotas during failover.
 
