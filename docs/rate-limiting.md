@@ -8,18 +8,27 @@ your application or copy its `rate_limit` block into the global section.
 
 ## Algorithm selection
 
-Set `algorithm` to one of the following values:
+Choose an algorithm based on the bursts the route can tolerate and how closely
+it needs to enforce a rolling quota. The settings below are illustrative.
 
-| Value | Behavior | Additional setting |
-|---|---|---|
-| `token_bucket` | Allows a burst up to `capacity`, then replenishes continuously at `refill_rate` requests per second. | `refill_rate` |
-| `leaky_bucket` | Allows a burst up to `capacity`; available headroom returns at `refill_rate` requests per second. Excess requests are rejected, not queued. | `refill_rate` |
-| `fixed_window_counter` | Counts requests in aligned, fixed length windows. A client can use its full allowance on both sides of a window boundary. | `window_seconds` |
-| `sliding_window_log` | Keeps each accepted request timestamp and enforces an exact rolling window. It uses more memory per active client than the counter algorithms. | `window_seconds` |
-| `sliding_window_counter` | Estimates the rolling count by weighting the previous fixed window and adding the current count. It is compact but approximate. | `window_seconds`; `capacity` is at most 65535 |
+| Value | Traffic pattern | Example settings | Trade-off |
+|---|---|---|---|
+| `token_bucket` | Interactive APIs or clients that send short batches after idle periods. | `capacity: 20`, `refill_rate: 5` | An idle client can send 20 requests together. Over time the budget replenishes at 5 requests per second. |
+| `leaky_bucket` | Webhook receivers or ingestion endpoints where you budget how much burst traffic to admit before rejecting more. | `capacity: 50`, `refill_rate: 10` | Up to 50 requests can arrive together when there is headroom. Headroom recovers at 10 requests per second. RadixIP rejects excess requests immediately and does not pace delivery. |
+| `fixed_window_counter` | Periodic polling or quotas that reset on a known interval, where a burst at the boundary is acceptable. | `capacity: 100`, `window_seconds: 60` | A client can use 100 requests at the end of one minute and another 100 at the start of the next. |
+| `sliding_window_log` | Low-volume, costly routes such as password-reset requests, where the last 60 seconds must be counted exactly for each tracked key. | `capacity: 5`, `window_seconds: 60` | Stores a timestamp for each accepted request in the window. Memory use grows with the number of active keys and accepted requests. |
+| `sliding_window_counter` | Busy public APIs that need to reduce the fixed-window boundary burst and can tolerate an estimate. | `capacity: 1000`, `window_seconds: 60` | Weights the previous window by its overlap and adds the current count. It uses compact state and can allow or reject differently from an exact log. Capacity is at most 65,535. |
 
-The fixed and sliding counters store their state in packed atomic words. The
-sliding log retains exact timestamps and synchronizes updates per client key.
+Start with token bucket when the goal is a sustained rate with room for normal
+client bursts. In RadixIP, token bucket and leaky bucket both make an immediate
+admission decision and can pass an idle burst downstream. Set `capacity` to
+the burst the route can handle all at once. To deliver accepted work at a steady
+pace, use a queue or scheduler downstream.
+
+Window limits apply per key while its state is retained. With IP-based keys,
+clients behind the same NAT can share a budget. For quotas shared across
+sidecars, [Redis atomic mode](guides/redis-quota.md) supports all five
+algorithms. Reserved mode supports token bucket and fixed-window counter.
 
 ## Fields
 
