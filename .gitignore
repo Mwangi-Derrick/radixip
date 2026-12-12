@@ -48,3 +48,11 @@ lib/vendor/lib/*.dll
 *.so
 *.dylib
 *.dll
+
+# Standalone Go modules distributed through the public module proxy.
+!/lib/go/engine/go.sum
+!/lib/go/config/go.sum
+!/lib/go/policy/go.sum
+!/lib/go/adapters/*/go.sum
+!/deploy/operator/go.sum
+!/proto/radixip/go.sum
