@@ -71,10 +71,15 @@ case "$step" in
       tagged="$(awk -v ref="refs/tags/$tag^{}" '$2 == ref { print $1 }' <<< "$remote")"
       if [[ -z "$tagged" ]]; then tagged="$(awk '{print $1; exit}' <<< "$remote")"; fi
       if [[ "$tagged" != "$sha" ]]; then
-        echo "$tag already points to $tagged. Published tags are immutable." >&2
-        exit 1
+        git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+        tagged_tree="$(git rev-parse "$tag:$MODULE_DIR")"
+        current_tree="$(git rev-parse "$sha:$MODULE_DIR")"
+        if [[ "$tagged_tree" != "$current_tree" ]]; then
+          echo "$tag already points to $tagged with different module contents. Published tags are immutable." >&2
+          exit 1
+        fi
       fi
-      echo "Resuming verification of $tag at $sha."
+      echo "Resuming verification of $tag with unchanged module contents."
     fi
     ;;
   proxy)
