@@ -1,92 +1,92 @@
-name: Release Go Middleware
+name: Verify and publish Go modules
 
 on:
+  pull_request:
   push:
-    tags:
-      - 'go-mw-v[0-9]*.[0-9]*.[0-9]*'
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      module:
+        description: Go module to publish
+        required: true
+        type: choice
+        options:
+          - lib/go/engine
+          - lib/go/config
+          - lib/go/policy
+          - lib/go/adapters/net_http
+          - lib/go/adapters/chi
+          - lib/go/adapters/gin
+          - lib/go/adapters/echo
+          - lib/go/adapters/fiber
+          - lib/go/adapters/grpc-interceptor
+          - proto/radixip
+          - deploy/operator
+      version:
+        description: Explicit semantic version, e.g. v0.1.0
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  GOWORK: 'off'
 
 jobs:
-  release-go:
-    name: Create GitHub Release for Go
+  verify:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - lib/go/engine
+          - lib/go/config
+          - lib/go/policy
+          - lib/go/adapters/net_http
+          - lib/go/adapters/chi
+          - lib/go/adapters/gin
+          - lib/go/adapters/echo
+          - lib/go/adapters/fiber
+          - lib/go/adapters/grpc-interceptor
+          - proto/radixip
+          - deploy/operator
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        continue-on-error: true   # don't cascade-fail if release already exists
         with:
-          name: "RadixIP Go Middleware ${{ github.ref_name }}"
-          generate_release_notes: true
-          make_latest: true
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - run: bash scripts/release-go.sh verify
+        env:
+          MODULE_DIR: ${{ matrix.module }}
 
-  # Go modules are automatically published to pkg.go.dev when a tag is pushed.
-  # We just need to ensure the code compiles and tests pass.
-  verify-go:
-    name: Verify Go modules
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Mwangi-Derrick/radixip'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: release-go-${{ inputs.module }}
+      cancel-in-progress: false
+    env:
+      MODULE_DIR: ${{ inputs.module }}
+      MODULE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27.2'
-          
-      - name: Verify Go Engine
-        working-directory: lib/go/engine
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Go Policy
-        working-directory: lib/go/policy
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Go Config
-        working-directory: lib/go/config
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Gin Adapter
-        working-directory: lib/go/adapters/gin
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Echo Adapter
-        working-directory: lib/go/adapters/echo
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Fiber Adapter
-        working-directory: lib/go/adapters/fiber
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Chi Adapter
-        working-directory: lib/go/adapters/chi
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
-
-      - name: Verify Net/http Adapter
-        working-directory: lib/go/adapters/nethttp
-        run: |
-          go mod tidy
-          go build ./...
-          go test ./...
+          go-version-file: ${{ inputs.module }}/go.mod
+          cache-dependency-path: ${{ inputs.module }}/go.sum
+      - name: Validate standalone module
+        run: bash scripts/release-go.sh verify
+      - name: Push immutable Go module tag
+        run: bash scripts/release-go.sh tag
+      - name: Check public Go proxy and consumer installation
+        run: bash scripts/release-go.sh proxy
+      - name: Check versioned pkg.go.dev documentation
+        run: bash scripts/release-go.sh pkgsite
