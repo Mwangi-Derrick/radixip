@@ -273,7 +273,7 @@ func (n *normalNode) SetBit(bit uint8) {
 }
 
 func (n *normalNode) Left() Node {
-	if n == nil {
+	if n == nil || n.left == nil {
 		return nil
 	}
 	return n.left
@@ -291,7 +291,7 @@ func (n *normalNode) SetLeft(node Node) {
 }
 
 func (n *normalNode) Right() Node {
-	if n == nil {
+	if n == nil || n.right == nil {
 		return nil
 	}
 	return n.right
@@ -369,7 +369,7 @@ func (n *paddedNode) SetBit(bit uint8) {
 }
 
 func (n *paddedNode) Left() Node {
-	if n == nil {
+	if n == nil || n.left == nil {
 		return nil
 	}
 	return n.left
@@ -387,7 +387,7 @@ func (n *paddedNode) SetLeft(node Node) {
 }
 
 func (n *paddedNode) Right() Node {
-	if n == nil {
+	if n == nil || n.right == nil {
 		return nil
 	}
 	return n.right

@@ -109,8 +109,10 @@ func (t *UncompressedTree) Lookup(ip *net.IP) *Metadata {
 		if p := current.Prefix(); p != nil {
 			// check if the prefix contains the ip
 			if p.Contains(*ip) {
-				// if yes, bestmatch is the metadata of the current node
-				bestMatch = current.Metadata()
+				// Ignore retained nodes whose prefix was removed.
+				if metadata := current.Metadata(); metadata != nil {
+					bestMatch = metadata
+				}
 			}
 		}
 
