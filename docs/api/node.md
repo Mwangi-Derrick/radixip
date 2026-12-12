@@ -3,34 +3,29 @@
 Install the native addon and load it with CommonJS.
 
 ```sh
-npm install radixip@1.1.0
+npm install radixip@1.1.1
 ```
 
 ## Prefix lookup
 
-Version 1.1.0 exports the constructor as `RadixIp`. Its shipped TypeScript declaration uses `RadixIP`. On that release, use the runtime spelling when loading the addon.
+The addon exports the constructor as `RadixIp`. The shipped TypeScript declaration uses `RadixIP`. Use the runtime spelling when loading the addon.
 
 ```js
 const assert = require('node:assert/strict');
 const { RadixIp } = require('radixip');
 
-const engine = new RadixIp({
-  variant: 'standard',
-  readCompressed: false,
-  writeCompressed: false,
-  cacheEnabled: false,
-});
+const engine = new RadixIp();
 engine.insert('192.0.2.0/24', { value: 'office', attributes: { team: 'infra' } });
 assert.equal(engine.lookup('192.0.2.10')?.value, 'office');
 assert.equal(engine.lookup('198.51.100.10'), null);
 ```
 
-Use the options above for prefix lookup on 1.1.0. In testing, the default engine returned the metadata for `192.0.2.0/24` when queried for `198.51.100.10`.
+Upgrade to 1.1.1 for the IPv4 CIDR lookup fix. The default engine in 1.1.0 could return matches outside the stored prefix.
 
 | Method | Result |
 | --- | --- |
 | `insert(cidr, { value, attributes })` | Stores metadata. The value and attribute entries are strings. |
-| `lookup(ip)` | Returns matching metadata or `null` on a miss with the configuration above. |
+| `lookup(ip)` | Returns matching metadata or `null` on a miss. |
 | `contains(ip)` | Checks whether a stored prefix covers the address. |
 | `remove(cidr)` | Returns whether the prefix was removed. |
 | `clear()` | Removes all prefixes. |

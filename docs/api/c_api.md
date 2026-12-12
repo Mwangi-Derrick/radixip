@@ -1,6 +1,6 @@
 # C ABI
 
-The [C and C++ 1.3.0 release](https://github.com/Mwangi-Derrick/radixip/releases/tag/c-lib-v1.3.0) provides two independent shared libraries.
+The [C and C++ 1.3.1 release](https://github.com/Mwangi-Derrick/radixip/releases/tag/c-lib-v1.3.1) provides two independent shared libraries.
 
 | Header | Library | Purpose |
 | --- | --- | --- |
@@ -23,8 +23,7 @@ See the [C and C++ integration guide](../../lib/cpp/README.md) for library names
 | `radix_engine_version()` | Returns a borrowed version string. |
 | `radix_engine_free(engine)` | Releases the engine handle. |
 
-> [!WARNING]
-> In the released 1.3.0 Linux lookup library, inserting `192.0.2.0/24` made `radix_engine_contains` return true for `198.51.100.10`. Avoid relying on this lookup library to enforce CIDR allowlists or blocklists until the false match is fixed.
+Upgrade to 1.3.1 for the IPv4 CIDR lookup fix. The lookup library in 1.3.0 could return matches outside the stored prefix.
 
 ## YAML policy
 

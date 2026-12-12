@@ -1,29 +1,29 @@
 # Python API
 
-The 1.3.0 release provides CPython 3.12 wheels for Linux and macOS on x86-64 and ARM64, and Windows on x86-64.
+The 1.3.1 release provides CPython 3.12 wheels for Linux and macOS on x86-64 and ARM64, and Windows on x86-64.
 
 ```sh
-python3.12 -m pip install radixip==1.3.0
+python3.12 -m pip install radixip==1.3.1
 ```
 
 ## Prefix lookup
 
-> [!WARNING]
-> Version 1.3.0 returned a match for `198.51.100.10` with only `192.0.2.0/24` installed. This occurred with the default, `standard`, `lockfree`, and `adaptive` variants with caching disabled. Avoid relying on this engine to enforce CIDR allowlists or blocklists until the false match is fixed.
+Upgrade to 1.3.1 for the IPv4 CIDR lookup fix. The engine in 1.3.0 could return matches outside the stored prefix.
 
 ```python
 from radixip import RadixEngine
 
-engine = RadixEngine(variant="standard", cache=False)
+engine = RadixEngine()
 engine.insert("192.0.2.0/24", {"value": "office", "attributes": {"team": "infra"}})
 assert engine.lookup("192.0.2.10")["value"] == "office"
+assert engine.lookup("198.51.100.10") is None
 ```
 
 | Method | Result |
 | --- | --- |
 | `RadixEngine(variant=None, cache=True, max_entries=10000, ttl_seconds=None, redis_url=None, redis_channel="radixip:updates")` | Creates a lookup engine. The explicit variant names are `standard`, `lockfree`, and `adaptive`. The constructor falls back to the memory-efficient configuration for other values and for `None`. |
 | `insert(cidr, metadata)` | Stores a dict with a string `value` and a string-to-string `attributes` dict. |
-| `lookup(ip)` | Returns matching metadata or `None`. See the false-match warning above. |
+| `lookup(ip)` | Returns matching metadata or `None` on a miss. |
 | `contains(ip)` | Checks whether the lookup finds a covering prefix. |
 | `remove(cidr)` | Returns whether the prefix was removed. |
 | `clear()` | Removes all prefixes. |

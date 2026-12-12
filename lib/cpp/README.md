@@ -1,6 +1,6 @@
 # RadixIP for C and C++
 
-The [C and C++ release](https://github.com/Mwangi-Derrick/radixip/releases/tag/c-lib-v1.3.0) includes two shared libraries for Linux and macOS on x86-64 and ARM64, and Windows on x86-64.
+The [C and C++ release](https://github.com/Mwangi-Derrick/radixip/releases/tag/c-lib-v1.3.1) includes two shared libraries for Linux and macOS on x86-64 and ARM64, and Windows on x86-64.
 
 | Use case | Header | Linker name |
 | --- | --- | --- |

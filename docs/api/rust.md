@@ -3,7 +3,7 @@
 Add the engine from crates.io. The package is named `radixip_rs`. Rust source imports it as `radixip`.
 
 ```sh
-cargo add radixip_rs@1.2.0
+cargo add radixip_rs@1.2.1
 cargo add ipnetwork@0.20
 cargo add tokio --features macros,rt-multi-thread
 ```
@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## YAML and policy
 
-Add `radixip-config@0.2.0` and `radixip-policy@0.2.0` for policy decisions. `RadixIpConfig` describes YAML policy and differs from the engine's `RadixConfig`.
+Add `radixip-config@0.2.1` and `radixip-policy@0.2.1` for policy decisions. `RadixIpConfig` describes YAML policy and differs from the engine's `RadixConfig`.
 
 ```rust
 use radixip_config::RadixIpConfig;
