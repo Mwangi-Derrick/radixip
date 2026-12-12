@@ -9,7 +9,7 @@
 //! Public API is re-exported from this module so callers just do:
 //!
 //! ```rust
-//! use crate::node::{NodeBuilder, NodeWrapper};
+//! use radixip::{NodeBuilder, NodeWrapper};
 //! ```
 
 pub mod compressed;
