@@ -1,6 +1,6 @@
 [package]
 name = "radixip-grpc-interceptor"
-version = "0.2.0"
+version = "0.2.1"
 edition.workspace = true
 description = "Tonic gRPC interceptor and Tower layer for RadixIP IP protection"
 authors.workspace = true
@@ -14,8 +14,8 @@ categories.workspace = true
 
 [dependencies]
 radixip_rs = { workspace = true }
-radixip-policy = { path = "../../policy", version = "0.2.0" }
-radixip-config = { path = "../../config", version = "0.2.0" }
+radixip-policy = { path = "../../policy", version = "0.2.1" }
+radixip-config = { path = "../../config", version = "0.2.1" }
 
 # gRPC — match the grpc-server-rust version
 tonic = "0.11"

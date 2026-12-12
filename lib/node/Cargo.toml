@@ -1,6 +1,6 @@
 [package]
 name = "radixip-node"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 authors.workspace = true
 license.workspace = true
@@ -14,8 +14,8 @@ default = []
 
 [dependencies]
 radixip_rs = { workspace = true }
-radixip-config = { path = "../rust/config", version = "0.2.0" }
-radixip-policy = { path = "../rust/policy", version = "0.2.0" }
+radixip-config = { path = "../rust/config", version = "0.2.1" }
+radixip-policy = { path = "../rust/policy", version = "0.2.1" }
 napi = { workspace = true }
 napi-derive = { workspace = true }
 serde = { workspace = true }

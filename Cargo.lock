@@ -2725,7 +2725,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "radixip-actix"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "actix-web",
  "futures-util",
@@ -2737,7 +2737,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-axum"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum 0.7.9",
  "futures-util",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-config"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ipnetwork",
  "serde",
@@ -2765,7 +2765,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-grpc-interceptor"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "futures-util",
  "http 0.2.12",
@@ -2802,7 +2802,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-node"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "ipnetwork",
  "napi",
@@ -2818,7 +2818,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-policy"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "arc-swap",
  "dashmap",
@@ -2836,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-policy-ffi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "radixip-config",
  "radixip-policy",
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-python"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "ipnetwork",
  "pyo3",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "radixip-tower"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "futures-util",
  "http 1.5.0",

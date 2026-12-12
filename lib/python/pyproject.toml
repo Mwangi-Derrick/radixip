@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "radixip"
-version = "1.3.0"
+version = "1.3.1"
 description = "High-performance IP subnet longest-prefix matching engine"
 readme = "README.md"
 license = { text = "MIT" }
