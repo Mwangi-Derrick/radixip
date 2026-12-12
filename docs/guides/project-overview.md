@@ -690,7 +690,7 @@ See [ARCHITECTURE.md](../../ARCHITECTURE.md) for the full design rationale, hybr
 - [x] Configurable IP flagging and auto-banning
 - [x] Unified configuration format
 
-### Kubernetes & Operations 🔨
+### Kubernetes & Operations
 - [x] Redis Pub/Sub for distributed sync
 - [x] Kubernetes Operator for automated deployment
 - [X] Redis HA failover support
