@@ -5,6 +5,7 @@ use std::sync::{
     Arc, RwLock,
     atomic::{AtomicUsize, Ordering},
 };
+#[cfg(feature = "system-info")]
 use sysinfo::System;
 
 use crate::traits::*;
@@ -380,9 +381,16 @@ impl EngineWrapper {
     /// `System::new()` + `refresh_memory()` avoids pulling in CPU/process/disk
     /// data we don't need just to answer this one question.
     fn detect_available_memory() -> u64 {
-        let mut system = System::new();
-        system.refresh_memory();
-        system.available_memory()
+        #[cfg(feature = "system-info")]
+        {
+            let mut system = System::new();
+            system.refresh_memory();
+            system.available_memory()
+        }
+        #[cfg(not(feature = "system-info"))]
+        {
+            512 * 1024 * 1024
+        }
     }
 }
 
