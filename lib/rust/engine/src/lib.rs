@@ -5,11 +5,13 @@
 
 pub mod art;
 pub mod atomic;
+#[cfg(feature = "redis")]
 pub mod cache;
 pub mod config;
 pub mod engine;
 pub mod engine_art;
 pub mod errors;
+#[cfg(feature = "redis")]
 pub mod hybrid;
 pub mod lpm;
 pub mod node;
@@ -32,6 +34,7 @@ pub mod nodejs;
 pub use engine::{EngineWrapper, ShardedEngine, StandardEngine};
 pub use engine_art::ARTEngineAdapter;
 pub use errors::{RadixError, Result};
+#[cfg(feature = "redis")]
 pub use hybrid::HybridEngine;
 pub use lpm::LPM;
 // Uncompressed node types
@@ -43,13 +46,16 @@ pub use node::{
 };
 pub use types::{Metadata, SubnetRule};
 
+#[cfg(feature = "redis")]
 pub use cache::{CacheConfig, CachedEngine};
 pub use config::RadixConfig;
 pub use traits::*;
 
+#[cfg(feature = "redis")]
 use std::sync::Arc;
 
 /// Create a new RadixIP engine with the given configuration
+#[cfg(feature = "redis")]
 pub async fn new(config: RadixConfig) -> Box<dyn RadixEngine> {
     if config.enable_split_plane {
         return Box::new(
@@ -95,11 +101,12 @@ pub async fn new(config: RadixConfig) -> Box<dyn RadixEngine> {
 }
 
 /// Create a high-performance RadixIP engine
+#[cfg(feature = "redis")]
 pub async fn new_high_performance() -> Box<dyn RadixEngine> {
     new(RadixConfig::high_performance()).await
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "redis"))]
 mod tests {
     use super::*;
 
@@ -122,11 +129,13 @@ mod tests {
 }
 
 /// Create a memory-efficient RadixIP engine
+#[cfg(feature = "redis")]
 pub async fn new_memory_efficient() -> Box<dyn RadixEngine> {
     new(RadixConfig::memory_efficient()).await
 }
 
 /// Create a balanced RadixIP engine
+#[cfg(feature = "redis")]
 pub async fn new_balanced() -> Box<dyn RadixEngine> {
     new(RadixConfig::balanced()).await
 }
