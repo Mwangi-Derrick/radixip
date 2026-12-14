@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "lib/rust/cache",
     "lib/rust/engine",         # Core Rust implementation
+    "lib/rust/wasm-playground",# Browser playground bindings compiled to WebAssembly
     "lib/rust/config",
     "lib/rust/policy",
     "lib/rust/policy-ffi",
