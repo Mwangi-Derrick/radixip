@@ -228,10 +228,11 @@ jobs:
   publish-wasm-playground:
     name: Publish WASM playground → npm
     runs-on: ubuntu-latest
-    needs: publish-rust
+    needs: [publish-rust, create-release]
     if: |
       always() &&
       needs.publish-rust.result == 'success' &&
+      needs.create-release.result == 'success' &&
       (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/rust-core-v')) ||
         (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.tag, 'rust-core-v'))
@@ -242,7 +243,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.EFFECTIVE_TAG }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || env.EFFECTIVE_TAG }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -255,14 +256,16 @@ jobs:
         run: cargo install wasm-pack --locked
       - name: Build browser package
         run: |
-          wasm-pack build lib/rust/wasm-playground --target web --out-dir target/wasm-npm --out-name radixip_playground --release
-          cp LICENSE target/wasm-npm/LICENSE
-          cp lib/rust/wasm-playground/README.md target/wasm-npm/README.md
-          node scripts/prepare-wasm-npm-package.mjs target/wasm-npm
-          node -e 'const p=require("./target/wasm-npm/package.json"); if ("rust-core-v" + p.version !== process.env.EFFECTIVE_TAG) process.exit(1)'
-          test -s target/wasm-npm/radixip_playground.js
-          test -s target/wasm-npm/radixip_playground_bg.wasm
-          npm pack ./target/wasm-npm --pack-destination target
+          wasm_out="$GITHUB_WORKSPACE/target/wasm-npm"
+          mkdir -p "$wasm_out"
+          wasm-pack build lib/rust/wasm-playground --target web --out-dir "$wasm_out" --out-name radixip_playground --release
+          cp LICENSE "$wasm_out/LICENSE"
+          cp lib/rust/wasm-playground/README.md "$wasm_out/README.md"
+          node scripts/prepare-wasm-npm-package.mjs "$wasm_out"
+          node -e 'const p=require(process.argv[1]); if ("rust-core-v" + p.version !== process.env.EFFECTIVE_TAG) process.exit(1)' "$wasm_out/package.json"
+          test -s "$wasm_out/radixip_playground.js"
+          test -s "$wasm_out/radixip_playground_bg.wasm"
+          npm pack "$wasm_out" --pack-destination target
       - name: Check whether this npm version already exists
         id: npm-version
         run: |
