@@ -35,8 +35,8 @@ This personal repository is no longer maintained and has been archived in read-o
 
 ### Where to go next
 * **Main Repository:** [github.com/resplix/radixip](https://github.com/resplix/radixip)
-* **Issues & Bug Reports:** [https://github.com](https://github.com/resplix/radixip/issues/new)
-* **Releases:** [https://github.com](https://github.com/resplix/radixip/releases)
+* **Issues & Bug Reports:** [https://github.com/resplix/radixip/issues/new](https://github.com/resplix/radixip/issues/new)
+* **Releases:** [https://github.com/resplix/radixip/releases/latest](https://github.com/resplix/radixip/releases/latest)
 
 ### Updating your local Git remote
 If you have cloned this repository locally, update your `origin` remote to point to the new location:
