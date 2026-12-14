@@ -61,8 +61,11 @@ sources.
 `xdp.enabled` turns on the optional kernel mirror. `interface` names the
 network device; `mode` selects `skb`, `eth0`, or `auto`; `pin_dir` sets the BPF
 pin location; and `fail_closed` chooses whether XDP errors fail closed.
-`min_v4_prefix` and `min_v6_prefix` set minimum prefix lengths mirrored to the
-kernel. `never_block` lists protected addresses or prefixes. `redis.url`,
+`min_v4_prefix` and `min_v6_prefix` set the shortest CIDR prefix lengths
+accepted into the XDP blocklist. Prefix lengths below these values are rejected
+because they cover broader address ranges. For example, an IPv4 minimum of `/8`
+rejects `/7` but accepts `/8` and `/24`. `never_block` lists protected
+addresses or prefixes. `redis.url`,
 `channel`, and `snapshot_key` select the Redis feed and snapshot used by the
 mirror.
 

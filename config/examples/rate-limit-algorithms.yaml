@@ -28,8 +28,7 @@ radixip:
     ttl_seconds: 60
     bucket_mode:
       mode: "ip"
-      depth_v4: 24
-      depth_v6: 48
+      # Set depth_v4/depth_v6 when mode is "subnet" or "both".
 
   rate_limit_routes:
     enabled: true

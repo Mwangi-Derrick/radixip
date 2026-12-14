@@ -44,7 +44,9 @@ radixip:
     mode: "auto"
     pin_dir: "/sys/fs/bpf/radixip/v1"
     fail_closed: false
+    # Shortest accepted CIDR prefix length: /7 is rejected; /8 and /24 are accepted.
     min_v4_prefix: 8
+    # Shortest accepted CIDR prefix length: /15 is rejected; /16 and /48 are accepted.
     min_v6_prefix: 16
     never_block: []
     redis:
@@ -65,8 +67,7 @@ radixip:
     window_seconds: 60         # Window algorithms only; ignored by buckets
     bucket_mode:
       mode: "ip"               # "ip", "subnet", or "both"
-      depth_v4: 24
-      depth_v6: 48
+      # Set depth_v4/depth_v6 when mode is "subnet" or "both".
 
   # Metrics endpoints configuration
   metrics:

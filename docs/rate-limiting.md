@@ -41,12 +41,17 @@ Every global or route-level `rate_limit` block accepts these fields:
 | `capacity` | Token/leaky bucket burst capacity, or the maximum request count in a window for the counter/log algorithms. Must be positive when enabled. |
 | `refill_rate` | Token refill or leaky headroom recovery per second. Required by token and leaky buckets; unused by the window algorithms. |
 | `window_seconds` | Window length for fixed counter, sliding log, and sliding counter. It is ignored by token and leaky buckets. |
-| `bucket_mode` | `ip` creates a bucket per client IP; `subnet` groups by the configured IPv4/IPv6 prefix depth; `both` checks both. |
+| `bucket_mode` | `ip` creates a bucket per client IP; `subnet` uses the configured IPv4/IPv6 prefix depth; `both` checks both exact-IP and subnet buckets. |
 | `max_buckets` | Maximum tracked keys in the bounded Rust policy cache. Go's current in-memory limiter maps do not evict at this limit. |
 | `ttl_seconds` | Idle cache lifetime in Rust; Go token/leaky buckets use lazy idle reset. Current Go counter and log state is retained until process restart. |
 
 For subnet and both modes, set `depth_v4` and `depth_v6` under `bucket_mode`.
-The defaults are `/24` and `/48`. Only trust forwarded IP headers from proxies
+The defaults are `/24` and `/48`; the depths are ignored in `ip` mode. A
+subnet depth groups addresses within that network, such as `198.51.100.0/24`.
+In the Rust local limiter, subnet grouping applies when the client IP matches a
+RadixIP policy entry; otherwise it falls back to an exact-IP bucket. Go's Redis
+quota limiter groups by subnet directly. Check the behavior of the adapter and
+quota mode you deploy. Only trust forwarded IP headers from proxies
 that are listed in `middleware.trusted_proxies`; otherwise a client may choose
 its own rate-limit key.
 
