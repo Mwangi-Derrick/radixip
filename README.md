@@ -27,4 +27,23 @@ For HTTP applications, start with the [middleware guide](docs/middleware.md). Fo
 
 The sidecar Redis quota guide covers standalone endpoints, Sentinel primary discovery, and connecting through an existing Redis operator’s primary service. Validate promotion and outage behavior in the deployment environment before relying on global quotas during failover.
 
+# ⚠️ This repository has been archived and moved
+
+**RadixIP has moved to [resplix/radixip](https://github.com/resplix/radixip).**
+
+This personal repository is no longer maintained and has been archived in read-only mode. All active development, issue tracking, releases, and documentation now happen under the **[Resplix](https://github.com/resplix)** organization.
+
+### Where to go next
+* **Main Repository:** [github.com/resplix/radixip](https://github.com/resplix/radixip)
+* **Issues & Bug Reports:** [https://github.com](https://github.com)
+* **Releases:** [https://github.com](https://github.com)
+
+### Updating your local Git remote
+If you have cloned this repository locally, update your `origin` remote to point to the new location:
+
+```bash
+git remote set-url origin https://github.com/resplix/radixip.git
+```
+
+
 MIT licensed.
