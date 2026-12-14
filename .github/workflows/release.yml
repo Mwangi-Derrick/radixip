@@ -257,12 +257,23 @@ jobs:
         run: |
           wasm-pack build lib/rust/wasm-playground --target web --out-dir target/wasm-npm --out-name radixip_playground --release
           cp LICENSE target/wasm-npm/LICENSE
+          cp lib/rust/wasm-playground/README.md target/wasm-npm/README.md
           node scripts/prepare-wasm-npm-package.mjs target/wasm-npm
           node -e 'const p=require("./target/wasm-npm/package.json"); if ("rust-core-v" + p.version !== process.env.EFFECTIVE_TAG) process.exit(1)'
           test -s target/wasm-npm/radixip_playground.js
           test -s target/wasm-npm/radixip_playground_bg.wasm
           npm pack ./target/wasm-npm --pack-destination target
+      - name: Check whether this npm version already exists
+        id: npm-version
+        run: |
+          version="${EFFECTIVE_TAG#rust-core-v}"
+          if npm view "radixip-wasm-playground@$version" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish public browser package
+        if: steps.npm-version.outputs.published != 'true'
         run: npm publish ./target/radixip-wasm-playground-*.tgz --access public --provenance --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

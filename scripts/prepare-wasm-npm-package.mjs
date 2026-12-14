@@ -22,7 +22,7 @@ manifest.homepage = 'https://github.com/Mwangi-Derrick/radixip#readme';
 manifest.main = 'radixip_playground.js';
 manifest.module = 'radixip_playground.js';
 manifest.exports = { '.': { import: './radixip_playground.js' } };
-manifest.files = ['radixip_playground.js', 'radixip_playground_bg.wasm', 'LICENSE'];
+manifest.files = ['radixip_playground.js', 'radixip_playground_bg.wasm', 'LICENSE', 'README.md'];
 manifest.keywords = ['radixip', 'webassembly', 'wasm', 'ip', 'longest-prefix-match'];
 delete manifest.devDependencies;
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
