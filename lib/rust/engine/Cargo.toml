@@ -17,16 +17,18 @@ crate-type = ["rlib", "cdylib"]  # cdylib needed for C-FFI in release.yml
 name = "radixip"
 
 [features]
-default = ["std", "redis"]
+default = ["std", "redis", "system-info"]
 std = []
-redis = ["dep:redis", "radixip_cache/redis"]
-ffi = []
+redis = ["dep:radixip_cache", "radixip_cache/redis", "dep:redis", "dep:tokio", "dep:futures-util"]
+system-info = ["dep:sysinfo"]
+wasm-playground = []
+ffi = ["redis"]
 pyo3 = ["dep:pyo3"]
 node = ["dep:napi", "dep:napi-derive"]
 
 [dependencies]
 # Shared cache layer
-radixip_cache = { workspace = true }
+radixip_cache = { workspace = true, optional = true }
 
 # Core dependencies
 ipnetwork = { workspace = true }
@@ -34,9 +36,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-tokio = { workspace = true }
-futures-util = { workspace = true }
-async-std = { workspace = true }
+tokio = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
 
 # Atomic pointer swap
 arc-swap = { workspace = true }
@@ -53,7 +54,7 @@ napi-derive = { workspace = true, optional = true }
 dashmap = { workspace = true }
 crossbeam = { workspace = true }
 rand = "0.10.2"
-sysinfo = "0.39.6"
+sysinfo = { version = "0.39.6", optional = true }
 
 
 # Optional: Benchmarks
